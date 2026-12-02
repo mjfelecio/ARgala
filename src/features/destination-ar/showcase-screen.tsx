@@ -1,6 +1,6 @@
 import { schoolPresentationHistoryScope } from '@/features/destinations/history-content';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { BackHandler, Image, Pressable, ScrollView, Text, View } from 'react-native';
+import { BackHandler, Pressable, ScrollView, Text, View } from 'react-native';
 import { router, useIsFocused } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useCSSVariable, withUniwind } from 'uniwind';
@@ -12,7 +12,7 @@ import { useAuth } from '@/features/auth/provider';
 import { useGuestAccess } from '@/features/auth/guest-context';
 import { useSettings } from '@/features/settings/provider';
 import { useAppActive } from '@/lib/use-app-active';
-import { destinationIds, destinationName, getDestination, localizedContent, type DestinationId } from '@/features/destinations/catalog';
+import { destinationIds, destinationName, getDestination, type DestinationId } from '@/features/destinations/catalog';
 import { DestinationPhotoCard } from '@/features/destinations/destination-photo-card';
 import { PassportIcon } from '@/features/journal/passport-icon';
 import { StatusRow } from '@/ui/status-row';
@@ -20,11 +20,12 @@ import { loadExhibitScene } from './exhibit-loader';
 import { featuredStoryContent } from './featured-story-content';
 import { withExhibitVisitorContent } from './exhibit-visitor-content';
 import { DestinationArSessionExperience } from './session-experience';
+import { ArPreparationPage } from './ar-utility-chrome';
 import { ShowcaseMemory } from './showcase-memory';
 import type { SessionIdentity } from './session';
 
 const SafePage = withUniwind(SafeAreaView);
-const Photo = withUniwind(Image);
+
 function leave() { if (router.canGoBack()) router.back(); else router.navigate('/profile'); }
 
 
@@ -89,13 +90,10 @@ function ShowcaseDestinationCard({ destinationId, name, stamped, onPress }: { de
     </Pressable>
   </DestinationPhotoCard>;
 }
-function ShowcasePreparation({ destinationId, stamped }: { destinationId: DestinationId; stamped: boolean }) {
-  const { t } = useTranslation(); const { language } = useSettings(); const [failed, setFailed] = useState(false);
-  const destination = getDestination(destinationId)!; const cover = destination.media?.find(photo => photo.id === destination.coverMediaId) ?? destination.media?.[0];
-  return <View className="gap-4">
-    {cover && !failed && <Photo source={cover.source} className="h-52 w-full rounded-card" resizeMode={cover.kind === 'emblem' ? 'contain' : 'cover'} accessible accessibilityLabel={localizedContent(cover.alt, language)?.value} onError={() => setFailed(true)} />}
-    {cover && <Text className="font-sans text-xs text-muted">{t('destinationRing.imageCredit', { credit: cover.credit })}</Text>}
-    <View className="gap-2 rounded-card bg-mint p-4"><Text className="font-sans text-card font-ui-semibold text-brand-strong">{t('arShowcase.ready')}</Text><Text className="font-sans text-sm text-foreground">{t('arShowcase.readyHint')}</Text></View>
+function ShowcasePreparation({ stamped }: { stamped: boolean }) {
+  const { t } = useTranslation();
+  return <View className="gap-2 rounded-card bg-mint p-4">
+    <Text className="font-sans text-sm text-foreground">{t('arShowcase.readyHint')}</Text>
     {stamped && <Text className="font-sans text-sm text-muted">{t('arShowcase.visited')}</Text>}
   </View>;
 }
@@ -118,13 +116,15 @@ function ShowcaseDestination({ destinationId, principalId, scopeId, memory, gene
   const onEstablished = useCallback(() => { if (freshEligible()) memory.recordEstablished(destinationId, generation); }, [freshEligible, memory, destinationId, generation]);
   const introductionMemory = useMemo(() => ({ seen, complete: () => { if (freshEligible()) memory.completeIntroduction(destinationId, generation); } }), [seen, freshEligible, memory, destinationId, generation]);
   const content = useMemo(() => withExhibitVisitorContent(getDestination(destinationId)!, featuredStoryContent(destinationId), schoolPresentationHistoryScope), [destinationId]);
-  if (!Scene) return <ShowcasePage title={destinationName(getDestination(destinationId)!, language)} onBack={onReturn}>
-    <ShowcasePreparation destinationId={destinationId} stamped={stamped} />
+  const destination = getDestination(destinationId)!;
+  const cover = destination.media?.find(photo => photo.id === destination.coverMediaId) ?? destination.media?.[0];
+  if (!Scene) return <ArPreparationPage title={destinationName(destination, language)} cover={cover} onBack={onReturn}>
+    <ShowcasePreparation stamped={stamped} />
     <StatusRow busy={!failed}>{t(failed ? 'arShowcase.loadFailed' : 'arShowcase.loading')}</StatusRow>
     {failed && <Button accessibilityLabel={t('common.retry')} onPress={() => { setFailed(false); setAttempt(value => value + 1); }}><Button.Label>{t('common.retry')}</Button.Label></Button>}
-  </ShowcasePage>;
-  return <DestinationArSessionExperience identity={identity} freshEligible={freshEligible} sceneLoader={sceneLoader} content={content}
+  </ArPreparationPage>;
+  return <DestinationArSessionExperience cover={cover} identity={identity} freshEligible={freshEligible} sceneLoader={sceneLoader} content={content}
     galleryMediaIds={getDestination(destinationId)!.media?.map(photo => photo.id)} title={destinationName(getDestination(destinationId)!, language)}
     onEstablished={onEstablished} onReturn={onReturn} introductionMemory={introductionMemory} preflightNoticeKey="arShowcase.preflight"
-    preparation={<ShowcasePreparation destinationId={destinationId} stamped={stamped} />} />;
+    preparation={<ShowcasePreparation stamped={stamped} />} />;
 }

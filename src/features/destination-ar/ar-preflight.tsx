@@ -18,7 +18,7 @@ export function ArPreflight({ phase, errorCode, pending, canAskAgain, onStart, n
     <Text accessibilityRole="header" className={`font-sans text-section font-ui-semibold ${ink}`}>{t('destinationStories.preflightTitle')}</Text>
     <Text className={`font-sans text-sm ${page ? 'text-foreground' : 'text-white'}`}>{t(noticeKey)}</Text>
     {errorCode ? <Notice>{t(`destinationAr.errors.${errorCode}`)}</Notice>
-      : <Notice busy={phase === 'checking' || phase === 'initializing' || phase === 'prepared'}>{t(`destinationAr.${phase}`)}</Notice>}
+      : phase !== 'idle' && <Notice busy={phase === 'checking' || phase === 'initializing' || phase === 'prepared'}>{t(`destinationAr.${phase}`)}</Notice>}
     {phase === 'idle' && <Action title={t('destinationAr.start')} onPress={() => onStart()} disabled={pending} />}
     {(phase === 'failed' || phase === 'interrupted') && <Action title={t('common.retry')} onPress={() => onStart()} disabled={pending} />}
     {phase === 'permission' && <>

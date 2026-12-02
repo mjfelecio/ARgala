@@ -131,10 +131,12 @@
     "selectionUnavailable": "The selected place is no longer in memory. Load its details to continue.",
     "explore": "Explore",
     "start": "Search for a place above, or tap the search icon to explore nearby.",
-    "expand": "Show more",
-    "collapse": "Show less",
+    "expand": "Show place information",
+    "collapse": "Hide place information",
     "results": "{{count}} places returned. Tap a map marker to explore.",
-    "proximityUnavailable": "Current distance is unavailable without a fresh device location."
+    "proximityUnavailable": "Current distance is unavailable without a fresh device location.",
+    "showCredits": "Show credits",
+    "hideCredits": "Hide credits"
   },
   "service": {
     "failed": "Unable to complete this request. Please try again.",
@@ -171,8 +173,8 @@
     "bearingUnavailable": "—",
     "selected": "Selected",
     "nearbyCount": "Nearby places · {{count}}",
-    "expand": "Show more",
-    "collapse": "Show less",
+    "expand": "Show nearby places",
+    "collapse": "Hide nearby places",
     "scanRetry": "Search failed. Use Scan to try again.",
     "cameraFallback": "Camera unavailable. You can still browse nearby places.",
     "tracking": "Tracking & accuracy",
@@ -262,7 +264,9 @@
     "drivingCaution": "Check road access, signs and current conditions before driving.",
     "mapsFailed": "Could not open Google Maps. Your route preview is still available; try again.",
     "drivingLoading": "Finding a driving route…",
-    "drivingUnavailable": "No driving route could be found for this destination."
+    "drivingUnavailable": "No driving route could be found for this destination.",
+    "showJourney": "Show journey",
+    "hideJourney": "Hide journey"
   },
   "destinations": {
     "title": "Featured Destinations",

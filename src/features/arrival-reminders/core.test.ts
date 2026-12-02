@@ -56,3 +56,22 @@ it('passes the explicit consent locale into the native permission owner',async()
  await x.controller.enable(pilot,'ja',explanation);
  expect(x.native.request).toHaveBeenCalledExactlyOnceWith(explanation,expect.any(Function),'ja');
 });
+
+it('turns a delivered reminder off, preserves its tap, and issues a fresh generation on enable', async () => {
+ const x = setup();
+ await x.controller.setPrincipal('guest');
+ await x.controller.enable(pilot, 'ja', async () => true);
+ const original = x.controller.snapshot.selections[0];
+ const region = vi.mocked(x.native.register).mock.lastCall![0][0];
+ await executeReminderTask({ data: { eventType: 1, region } }, x.repo, {
+  schedule: x.schedule, cancel: x.native.cancel, check: x.native.check,
+ });
+ await x.controller.refreshSelections();
+ expect(x.controller.snapshot).toMatchObject({ status: 'off', selections: [{ claimed: true }] });
+ expect(await x.repo.validateTap('guest', pilot.id, original.generation)).toBe(true);
+ await x.controller.enable(pilot, 'ko', async () => true);
+ expect(x.controller.snapshot.selections).toEqual([
+  expect.objectContaining({ claimed: false, locale: 'ko', generation: expect.not.stringMatching(original.generation) }),
+ ]);
+ expect(await x.repo.validateTap('guest', pilot.id, original.generation)).toBe(false);
+});

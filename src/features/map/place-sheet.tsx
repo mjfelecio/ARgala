@@ -80,6 +80,7 @@ export function HomePlaceSheet({ geometry, state, selectedPlace: place, selectio
     const { header, actions } = compactParts.current;
     if (header && (!hasSelection || actions)) onCompactHeight?.(header + (hasSelection ? actions + 12 : 0) + 24 + 24);
   }
+  const creditsOnly = Boolean(attributions && !selectionMedia && !place?.address && !place?.description);
   const busy = state === 'loading';
   const canLoad = canLoadDetails ?? canRequest;
   // Keep native opening pending until the handle is measured. In 5.2.14,
@@ -95,7 +96,7 @@ export function HomePlaceSheet({ geometry, state, selectedPlace: place, selectio
         <View className="flex-row items-start gap-1">
           <Text accessibilityRole="header" className="min-w-0 flex-1 font-sans text-section font-ui-bold text-brand-strong">{hasSelection ? place?.name ?? selectionName ?? t('exploreCleanup.selectedPlace') : t('map.title')}</Text>
           {hasSelection && <Button isIconOnly variant="ghost" className="size-12" accessibilityLabel={t('map.closePlace')} onPress={onClosePlace}><Ionicons name="close-outline" size={22} color={ink} accessible={false} /></Button>}
-          <Button isIconOnly variant="ghost" className="size-12" accessibilityLabel={t(expanded ? 'map.collapse' : 'map.expand')} accessibilityState={{ expanded }}
+          <Button isIconOnly variant="ghost" className="size-12" accessibilityLabel={t(creditsOnly ? (expanded ? 'map.hideCredits' : 'map.showCredits') : (expanded ? 'map.collapse' : 'map.expand'))} accessibilityState={{ expanded }}
             onPress={() => { const next = !expanded; setExpanded(next); sheet.current?.snapToIndex(next ? snapPoints.length - 1 : 0); }}>
             <Ionicons name={expanded ? 'chevron-down-outline' : 'chevron-up-outline'} size={22} color={ink} accessible={false} />
           </Button>
@@ -125,8 +126,8 @@ export function HomePlaceSheet({ geometry, state, selectedPlace: place, selectio
         {!detailsLoaded && <Button variant="outline" accessibilityLabel={t('exploreCleanup.loadDetails')} onPress={onDetails} isDisabled={!canLoad || detailsLoading} accessibilityState={{ busy: !!detailsLoading, disabled: !canLoad || !!detailsLoading }}><Button.Label>{t('exploreCleanup.loadDetails')}</Button.Label></Button>}
       </>}
       {extraStatus}
-      {expanded && <Text className="font-sans text-xs font-ui-medium text-muted">{t('map.limit', { count: DISCOVERY.maxResults, meters: DISCOVERY.radiusMeters })}</Text>}
-      {attributions}
+      {expanded && !creditsOnly && <Text className="font-sans text-xs font-ui-medium text-muted">{t('map.limit', { count: DISCOVERY.maxResults, meters: DISCOVERY.radiusMeters })}</Text>}
+      {expanded && attributions}
     </SheetScrollView>
   </BottomSheet>;
 }

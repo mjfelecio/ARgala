@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { useSettings } from '@/features/settings/provider';
 import { useAppActive } from '@/lib/use-app-active';
 import { Action, Notice, Screen } from '@/ui/shared';
 import { useDeviceLocation } from '@/features/location/use-device-location';
@@ -62,7 +63,7 @@ function ClaimedEntry({ store, id, token }: { store: ArAdmissionStore | null; id
   return content.length ? <PreparedScene entry={entry} store={store} content={content} /> : <Unavailable />;
 }
 function PreparedScene({ entry, store, content }: { entry: PreparedArEntry; store: ArAdmissionStore; content: readonly RingContent[] }) {
-  const { t } = useTranslation(); const active = useAppActive(); const focused = useIsFocused();
+  const { t } = useTranslation(); const { language } = useSettings(); const active = useAppActive(); const focused = useIsFocused();
   // Admission captures this content version. Later observer renders cannot widen
   // its gallery or replace the surviving native host with a showcase profile.
   const [authorizedContent] = useState(() => {
@@ -89,7 +90,8 @@ function PreparedScene({ entry, store, content }: { entry: PreparedArEntry; stor
   const location = useDeviceLocation({ enabled: !established && !entry.simulated, heading: false, distanceIntervalMeters: 0 });
   useAdmissionSource(store, entry.destination.id, { running: active && focused && !established && !entry.simulated, watcherStatus: location.watcherStatus, sample: location.watcherSample }, false);
   const arrival = useAdmissionSnapshot(store);
-  return <DestinationArSessionExperience identity={entry.identity} content={authorizedContent} sceneLoader={sceneLoader} galleryMediaIds={galleryMediaIds} title={destinationName(entry.destination)}
+  const cover = entry.destination.media?.find(photo => photo.id === entry.destination.coverMediaId) ?? entry.destination.media?.[0];
+  return <DestinationArSessionExperience cover={cover} identity={entry.identity} content={authorizedContent} sceneLoader={sceneLoader} galleryMediaIds={galleryMediaIds} title={destinationName(entry.destination, language ?? entry.language)}
     unsupportedFallback={entry.kind === 'approved' && !entry.simulated && !established && entry.identity.provenance === 'verified' ? <ReadOnlyFallback entry={entry}
       eligible={arrival?.destinationId === entry.destination.id && arrival.eligible} running={active && focused}
       onEstablished={earnStamp} feedback={<JournalFeedback onRetrySave={retryStamp} />}

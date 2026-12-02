@@ -597,6 +597,9 @@ it('keeps Exhibit animation completion and native frame state independent from a
   expect(node('ring-focused-panel').props.animation.name).toBe('argalaExhibitDanaoRingFocus');
   await finish();
   expect(node('ring-focused-panel').props.position).toEqual([0, 2, -2.25]);
+  for (let page = 0; page < 20 && !tree.root.findAllByProps({ testID: 'ring-gallery-image' }).length; page++) {
+    await press('ring-action-next');
+  }
   const image = tree.root.findByProps({ testID: 'ring-gallery-image' });
   await act(async () => image.props.onLoadEnd({ nativeEvent: null }));
   expect(native.patches.some(item => (item.patch.animation as { name?: string; run?: boolean } | undefined)?.name === 'argalaExhibitDanaoPhotoPageReveal' && (item.patch.animation as { run: boolean }).run)).toBe(false);
@@ -620,6 +623,9 @@ it('keeps Exhibit animation completion and native frame state independent from a
 it('settles Exhibit photos directly under reduced motion while preserving all controls', async () => {
   native.reduced = true; sceneOptions = { content: featuredStoryContent('D01'), presentation: danaoStagePresentation };
   await mount(); await track(); await pose(); await press('ring-tile-overview'); await finish();
+  for (let page = 0; page < 20 && !tree.root.findAllByProps({ testID: 'ring-gallery-image' }).length; page++) {
+    await press('ring-action-next');
+  }
   const image = tree.root.findByProps({ testID: 'ring-gallery-image' });
   await act(async () => image.props.onLoadEnd({ nativeEvent: null }));
   expect(native.patches.some(item => {

@@ -55,7 +55,7 @@ async function layout() { await act(async () => {
   tree!.root.findByProps({testID:'route-preview-scene'}).props.onLayout({ nativeEvent: { layout: { width: 360, height: 720 } } });
   tree!.root.findByProps({ testID: 'route-preview-header' }).props.onLayout({ nativeEvent: { layout: { height: 88 } } });
 }); await nativeLayout(360); }
-async function expand() { if (button('map.expand')) await press('map.expand'); }
+async function expand() { if (button('directions.showJourney')) await press('directions.showJourney'); }
 beforeEach(async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true, __DEV__: false }); vi.clearAllMocks(); vi.spyOn(Date, 'now').mockReturnValue(1800000000000);
   Object.assign(controls, { token: undefined, home: false, mapParams: {}, active: true, focused: true, mapsConfigured: true, language: 'en', canBack: true });
@@ -101,7 +101,7 @@ it('discloses journey and route information with the sheet while keeping metrics
   expect(output()).toContain(translations.t('directions.originDescription'));
   expect(output()).toContain(translations.t('directions.snapshot'));
   expect(output()).toContain('Actual provider warning');
-  await press('map.collapse');
+  await press('directions.hideJourney');
   expect(output()).not.toContain(translations.t('directions.snapshot'));
   expect(output()).toContain('Returned credit'); expect(routeService.walking).not.toHaveBeenCalled();
 });
@@ -395,7 +395,7 @@ it('retains its route and native map through expansion, collapse and large-font 
  handoff();await mount();await layout();await act(async()=>tree!.root.findByType('map').props.onMapReady());
  const map=tree!.root.findByType('map');const polyline=tree!.root.findByType('polyline').props.coordinates;
  const writes=nativeUi.mutableValueWrites.length;
- await expand();await press('map.collapse');await expand();
+ await expand();await press('directions.hideJourney');await expand();
  expect(tree!.root.findByType('map')).toBe(map);
  expect(tree!.root.findByType('polyline').props.coordinates).toEqual(polyline);
  nativeUi.fontScale=2;
@@ -451,7 +451,7 @@ it('keeps its collapsed map height and zoom framing through both sheet detents',
  await nativeLayout(360);expect(sheet.props.containerLayoutState.get().height).toBe(720);
  await expand();await act(async()=>sheet.props.onChange(1,720-sheet.props.snapPoints[1]));
  expect(map.props.style.height).toBe(height);expect(controls.fit).toHaveBeenCalledTimes(fits);
- await press('map.collapse');await act(async()=>sheet.props.onChange(0,720-sheet.props.snapPoints[0]));
+ await press('directions.hideJourney');await act(async()=>sheet.props.onChange(0,720-sheet.props.snapPoints[0]));
  expect(map.props.style.height).toBe(height);expect(controls.fit).toHaveBeenCalledTimes(fits);
  controls.focused=false;controls.active=false;await update();
  controls.focused=true;controls.active=true;await update();
@@ -607,7 +607,7 @@ it.each([
   expect(output()).not.toContain(translations.t('arrival.entranceReached'));
   expect(translations.exists('arrival.entranceReached', { lng: language, fallbackLng: false })).toBe(true);
   await press('arrival.entranceEnable');
-  expect(tree!.root.findByProps({ testID: 'entrance-arrival-banner' })).toBeDefined();
+  expect(tree!.root.findAllByProps({ testID: 'entrance-arrival-banner' })).toHaveLength(0);
   const notice = tree!.root.findByProps({ testID: 'entrance-arrival-notice' });
   expect(notice.findAllByType('text').some(node =>
     node.props.accessibilityRole === 'header' && node.props.children === translations.t('arrival.entranceReached'))).toBe(true);
@@ -779,7 +779,7 @@ it('fences expanded and invalid measurements while preserving the map, fit and e
  await primaryLayout(520);
  expect(sheet.props.index).toBe(1); expect(sheet.props.snapPoints[0]).toBe(peek);
  expect(map.props.style.height).toBe(height); expect(controls.fit).toHaveBeenCalledTimes(fits);
- await press('map.collapse');
+ await press('directions.hideJourney');
  for (const invalid of [0, -1, NaN, Infinity]) await primaryLayout(invalid);
  expect(sheet.props.snapPoints[0]).toBe(peek);
  expect(map.props.style.height).toBe(height); expect(controls.fit).toHaveBeenCalledTimes(fits);
@@ -794,7 +794,7 @@ it('fences expanded and invalid measurements while preserving the map, fit and e
  await primaryLayout(600);
  expect(sheet.props.index).toBe(1); expect(sheet.props.snapPoints[0]).toBe(resizedPeek);
  expect(map.props.style.height).toBe(resizedHeight); expect(controls.fit).toHaveBeenCalledTimes(resizedFits);
- await press('map.collapse'); await primaryLayout(300);
+ await press('directions.hideJourney'); await primaryLayout(300);
  expect(sheet.props.snapPoints[0]).toBe(372);
  expect(tree!.root.findByType('map')).toBe(map);
  expect(routeService.walking).not.toHaveBeenCalled(); expect(routeService.preview).not.toHaveBeenCalled();
@@ -808,7 +808,7 @@ it('caps an oversized primary block to a short viewport while retaining scrollab
  expect(tree!.root.findByType('section')).toBeDefined();
  await sceneLayout(360, 720);
  expect(sheet.props.index).toBe(1);
- await press('map.collapse'); await primaryLayout(310);
+ await press('directions.hideJourney'); await primaryLayout(310);
  expect(sheet.props.snapPoints[0]).toBe(382);
 });
 
@@ -824,7 +824,7 @@ it('preserves expanded ownership through inset and header changes and remeasures
   await act(async () => { await translations.changeLanguage('ja'); });
   expect(sheet.props.index).toBe(1);
   await primaryLayout(400);
-  await press('map.collapse'); await primaryLayout(280);
+  await press('directions.hideJourney'); await primaryLayout(280);
   expect(sheet.props.snapPoints[0]).toBe(368);
   expect(routeService.walking).not.toHaveBeenCalled(); expect(routeService.preview).not.toHaveBeenCalled();
  } finally { nativeUi.insets.bottom = previousInset; }
@@ -857,7 +857,7 @@ it('retires the saved compact layout callback on expansion and keeps it retired 
  await act(async () => staleLayout({ nativeEvent: { layout: { width: 320, height: 400 } } }));
  expect(sheet.props.snapPoints[0]).toBe(322); expect(map.props.style.height).toBe(422);
  expect(sheet.props.index).toBe(1); expect(controls.fit).toHaveBeenCalledTimes(fits);
- await press('map.collapse'); await primaryLayout(280); await nativeLayout(360);
+ await press('directions.hideJourney'); await primaryLayout(280); await nativeLayout(360);
  const collapsedFits = controls.fit.mock.calls.length;
  await act(async () => staleLayout({ nativeEvent: { layout: { width: 320, height: 120 } } }));
  expect(sheet.props.snapPoints[0]).toBe(352); expect(map.props.style.height).toBe(392);

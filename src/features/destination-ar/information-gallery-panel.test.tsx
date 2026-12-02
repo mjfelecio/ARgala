@@ -15,7 +15,7 @@ vi.mock('react-native-reanimated', () => ({ useReducedMotion: () => true }));
 vi.mock('@reactvision/react-viro', () => ({ ViroImage: 'image', ViroQuad: 'quad', ViroText: 'text', ViroNode: 'node', ViroAnimations: { registerAnimations: vi.fn() } }));
 const approved = (value: string) => ({ value, approvalReference: 'Synthetic test only' });
 const media = { id: 'synthetic-photo', source: 1, credit: 'Synthetic credit', rightsReference: 'Synthetic', approvalReference: 'Synthetic', alt: { en: approved('Synthetic photo alt'), ja: approved('合成画像'), ko: approved('합성 사진') }, caption: { en: approved('Synthetic caption '.repeat(10)) } };
-const content: RingContent = { id: 'history', approved: { title: { en: approved('Synthetic title') }, body: { en: approved('Complete history text') }, media: [media] } };
+const content: RingContent = { id: 'history', approved: { presentation: 'photo', title: { en: approved('Synthetic title') }, body: { en: approved('Complete history text') }, media: [media] } };
 const transform = { position: [1, 2, 3] as [number, number, number], rotation: [0, 30, 0] as [number, number, number], scale: 1 };
 const selection: FocusSelection = { id: 'history', phase: 'focused', token: 1, origin: [0, 0, 0], from: transform, to: transform };
 const style: ArNativeStyle = { text: (fontSize, textAlign = 'center', fontWeight = '400') => ({ fontSize, textAlign, fontWeight, color: '#fff', fontFamily: 'test', textAlignVertical: 'center' }) };
@@ -294,4 +294,15 @@ it('renders separate native heading, bullet and callout nodes and retains paging
   await press('previous');
   await press('close');
   expect(closed).toHaveBeenCalledOnce();
+});
+
+it('opens a story on its prose and reaches the photograph after reading it', async () => {
+  currentContent = { ...content, approved: { ...content.approved!, presentation: 'story' } };
+  await mount();
+  expect(text('ring-body')).toContain('Complete history text');
+  expect(image()).toBeUndefined();
+  await press('next');
+  expect(image().props.source).toBe(media.source);
+  await press('previous');
+  expect(text('ring-body')).toContain('Complete history text');
 });

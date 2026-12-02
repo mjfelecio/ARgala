@@ -42,7 +42,12 @@
     "newAccount": "アカウントを作成",
     "invalid": "有効なメールアドレスとパスワードを入力してください。",
     "invalidRegistration": "有効なメールアドレスと8〜128文字のパスワードを入力してください。",
-    "confirm": "確認メールでアカウントを認証してからログインしてください。"
+    "confirm": "確認メールでアカウントを認証してからログインしてください。",
+    "title": "サインイン",
+    "create": "アカウントを作成",
+    "signingOut": "サインアウト中…",
+    "restoring": "セッションを復元中…",
+    "setup": "認証の設定が必要です。"
   },
   "settings": {
     "title": "設定",
@@ -72,7 +77,9 @@
     "undoChanges": "設定の変更を元に戻す",
     "arAudio": "ARオーディオ",
     "systemVoice": "システム音声",
-    "soundEffects": "効果音"
+    "soundEffects": "効果音",
+    "radiusHelp": "ARの有効範囲は{{meters}} mの周辺検索とは別です。{{min}}〜{{max}} mの整数を入力してください。",
+    "loadFailed": "設定を読み込めませんでした。"
   },
   "map": {
     "title": "近くの場所",
@@ -83,19 +90,53 @@
     "selectionUnavailable": "選択した場所の情報がメモリにありません。続けるには詳細情報を読み込んでください。",
     "explore": "探索",
     "start": "上の検索欄で場所を検索するか、検索アイコンをタップして周辺の場所を探しましょう。",
-    "expand": "もっと見る",
-    "collapse": "折りたたむ",
+    "expand": "場所の情報を表示",
+    "collapse": "場所の情報を閉じる",
     "results": "{{count}}件の場所が見つかりました。地図のマーカーをタップしてください。",
-    "proximityUnavailable": "新しい端末の位置情報がないため、現在の距離を確認できません。"
+    "proximityUnavailable": "新しい端末の位置情報がないため、現在の距離を確認できません。",
+    "searching": "周辺の場所を検索中…",
+    "empty": "周辺に場所が見つかりませんでした。",
+    "limit": "半径{{meters}} m以内の場所を最大{{count}}件表示します。",
+    "missingKey": "このビルドでは地図が設定されていません。",
+    "loading": "地図を読み込み中…",
+    "details": "場所の詳細を読み込み中…",
+    "detailsFailed": "場所の詳細を読み込めませんでした。",
+    "routeLoading": "徒歩ルートを読み込み中…",
+    "routeSummary": "{{meters}} m・約{{minutes}}分",
+    "walkingCaution": "徒歩ルートに歩道がない場合があります。周囲と現地の標識を確認してください。",
+    "openGoogle": "Google マップで開く",
+    "linkFailed": "Google マップを開けませんでした。",
+    "closePlace": "場所を閉じる",
+    "activation": "{{active}} · 距離{{distance}} m · 有効半径{{meters}} m",
+    "active": "有効",
+    "inactive": "無効",
+    "showCredits": "クレジットを表示",
+    "hideCredits": "クレジットを閉じる"
   },
   "location": {
     "timeout": "位置情報の取得がタイムアウトしました。位置情報サービスを有効にして、屋外で再試行してください。",
     "unavailable": "位置情報を利用できません。",
     "invalidPosition": "端末から無効な位置情報を受信しました。再試行してください。",
-    "updatesUnavailable": "現在地の更新を利用できません。再試行してください。"
+    "updatesUnavailable": "現在地の更新を利用できません。再試行してください。",
+    "loading": "現在地を取得中…",
+    "denied": "周辺の場所を探すには、位置情報へのアクセスを許可してください。",
+    "disabled": "端末の位置情報サービスをオンにしてください。",
+    "retry": "位置情報を再取得",
+    "approximate": "位置情報の精度は約{{meters}} mです。周辺の場所やARの距離が正確でない場合があります。"
   },
   "camera": {
-    "title": "ARプレビュー"
+    "title": "ARプレビュー",
+    "checking": "カメラを確認中…",
+    "unavailable": "カメラを利用できません。",
+    "permission": "ARを使うにはカメラへのアクセスを許可してください。",
+    "allow": "カメラを許可",
+    "permissionCheckFailed": "カメラの権限を確認できませんでした。",
+    "permissionRequestFailed": "カメラへのアクセスをリクエストできませんでした。",
+    "mountFailed": "カメラを起動できませんでした。",
+    "retry": "カメラを再試行",
+    "ready": "カメラを使用できます。",
+    "pending": "カメラを準備中…",
+    "headingUnavailable": "方角を取得できません。"
   },
   "service": {
     "failed": "リクエストを完了できませんでした。再試行してください。",
@@ -132,8 +173,8 @@
     "bearingUnavailable": "—",
     "selected": "選択中",
     "nearbyCount": "近くの場所 · {{count}}",
-    "expand": "もっと見る",
-    "collapse": "折りたたむ",
+    "expand": "周辺の場所を表示",
+    "collapse": "周辺の場所を閉じる",
     "scanRetry": "検索に失敗しました。スキャンで再試行してください。",
     "cameraFallback": "カメラを利用できません。近くの場所の一覧は利用できます。",
     "tracking": "位置追跡と精度",
@@ -223,7 +264,9 @@
     "drivingCaution": "運転前に道路の通行可否、標識、現在の状況をご確認ください。",
     "mapsFailed": "Google Mapsを開けませんでした。経路プレビューは引き続き利用できます。もう一度お試しください。",
     "drivingLoading": "車の経路を検索中…",
-    "drivingUnavailable": "この目的地への車の経路が見つかりませんでした。"
+    "drivingUnavailable": "この目的地への車の経路が見つかりませんでした。",
+    "showJourney": "ルート情報を表示",
+    "hideJourney": "ルート情報を閉じる"
   },
   "destinations": {
     "title": "おすすめの目的地",
@@ -591,7 +634,8 @@
     "helpPositionTitle": "展示を正面に配置する",
     "helpTitle": "探索のしかた",
     "dismissHelp": "探索に戻る",
-    "readerTitle": "この場所のストーリー"
+    "readerTitle": "この場所のストーリー",
+    "available_other": "利用できる章は{{count}}件です。"
   },
   "featuredResearch": {
     "title": "ARでオルモックを探索",

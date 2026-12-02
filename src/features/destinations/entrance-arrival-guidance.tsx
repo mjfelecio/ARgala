@@ -5,13 +5,6 @@ import { destinationName, type Destination } from './catalog';
 import type { useEntranceArrival } from './entrance-arrival-context';
 import type { Language } from '../../../supabase/functions/_shared/contracts';
 
-export function EntranceArrivalBanner({ show }: { show: boolean }) {
-  const { t } = useTranslation();
-  return show ? <View testID="entrance-arrival-banner" className="mx-4 mt-2 self-start rounded-card border border-outline bg-surface px-4 py-3 shadow-sm" pointerEvents="none">
-    <Text accessibilityLiveRegion="polite" accessibilityRole="header" className="font-sans text-card font-ui-semibold text-brand-strong">{t('arrival.entranceReached')}</Text>
-  </View> : null;
-}
-
 export function EntranceArrivalGuidance({ destination, language, arrival }: {
   destination: Destination | null; language: Language; arrival: ReturnType<typeof useEntranceArrival>;
 }) {

@@ -3,10 +3,10 @@ import { galleryPages, galleryCursor, cursorAtPage } from './information-gallery
 import { paginate } from './content-layout';
 import type { DestinationMedia } from '@/features/destinations/catalog';
 const media: DestinationMedia = { id: 'synthetic-photo', source: 1, credit: 'Synthetic credit', rightsReference: 'test', approvalReference: 'test', alt: { en: { value: 'Synthetic photo alt', approvalReference: 'test' }, ja: { value: '合成テスト画像', approvalReference: 'test' } }, caption: { en: { value: 'Synthetic caption '.repeat(30), approvalReference: 'test' } } };
-it('starts fresh on the cover and restores text by logical offset within mixed pages', () => {
+it('starts fresh on the story and restores text by logical offset within mixed pages', () => {
   const text = 'Synthetic chapter '.repeat(100);
   const pages = galleryPages(paginate(text, 'standard'), [media], 'en', 'standard', String, 'Fallback');
-  expect(pages[galleryCursor(pages, undefined, 'en', 'standard').page].media?.id).toBe(media.id);
+  expect(pages[galleryCursor(pages, undefined, 'en', 'standard').page].kind).toBe('text');
   const index = pages.findIndex(page => !page.media && page.start > 0);
   const cursor = cursorAtPage(pages, index, 'en', 'standard');
   expect(galleryCursor(pages, cursor, 'en', 'standard').page).toBe(index);
@@ -16,10 +16,10 @@ it('starts fresh on the cover and restores text by logical offset within mixed p
   expect(restored.start).toBeLessThanOrEqual(cursor.offset);
   expect(restored.end).toBeGreaterThan(cursor.offset);
 });
-it('leads with approved imagery while preserving all text and complete localized photo metadata', () => {
+it('leads with prose while preserving all text and complete localized photo metadata', () => {
   const text = 'Synthetic history '.repeat(100); const pages = galleryPages(paginate(text, 'standard'), [media], 'en', 'standard', credit => `Credit: ${credit}`, 'Synthetic fallback label');
   const textPages = pages.filter(page => !page.media);
-  expect(pages[0].media?.id).toBe('synthetic-photo');
+  expect(pages[0].kind).toBe('text');
   expect(textPages.map(page => text.slice(page.start, page.end)).join('')).toBe(text);
   const photos = pages.filter(page => page.media);
   expect(photos.length).toBeGreaterThan(1);
@@ -56,17 +56,17 @@ it('keeps the current image across reordered assets and clamps a shortened capti
   expect(next[restored.page].media?.id).toBe(second.id);
   expect(cursor.mediaId).toBe(second.id);
 });
-it('keeps a gallery visual-first and interleaves a visual story without losing prose or asset identity', () => {
+it('keeps a gallery visual-first and leads a story with all prose without losing prose or asset identity', () => {
   const photos = [media, { ...media, id: 'second' }, { ...media, id: 'third' }];
   const text = paginate('Synthetic body '.repeat(80), 'standard');
   const gallery = galleryPages(text, photos, 'en', 'standard', String, 'Fallback', 'gallery');
   expect(gallery.findIndex(page => page.kind === 'text')).toBe(gallery.filter(page => page.kind === 'image').length);
   const story = galleryPages(text, photos, 'en', 'standard', String, 'Fallback', 'story');
   expect(story.filter(page => page.kind === 'text').map(page => page.text)).toEqual(text.map(page => page.text));
-  const firstText = story.findIndex(page => page.kind === 'text');
-  expect(story[firstText - 1].media?.id).toBe(media.id);
-  expect(story[firstText + 1].media?.id).toBe('second');
-  const cursor = cursorAtPage(story, firstText + 1, 'en', 'standard');
+  const firstPhoto = story.findIndex(page => page.kind === 'image');
+  expect(firstPhoto).toBe(text.length);
+  expect(story[firstPhoto].media?.id).toBe(media.id);
+  const cursor = cursorAtPage(story, story.findIndex(page => page.media?.id === 'second'), 'en', 'standard');
   expect(gallery[galleryCursor(gallery, cursor, 'en', 'standard').page].media?.id).toBe('second');
 });
 it('keeps the same caption source position when A+ repaginates metadata into narrower pages', () => {
@@ -83,8 +83,8 @@ it('shows a History image’s caption before its description without changing re
   const text = paginate('Documented history', 'standard');
   const gallery = galleryPages(text, [media], 'en', 'standard', String, 'Fallback');
   const history = galleryPages(text, [media], 'en', 'standard', String, 'Fallback', 'story', undefined, true);
-  expect(gallery[0].text).toMatch(/^Synthetic photo alt/);
-  expect(history[0].text).toMatch(/^Synthetic caption/);
+  expect(gallery.find(page => page.media)?.text).toMatch(/^Synthetic photo alt/);
+  expect(history.find(page => page.media)?.text).toMatch(/^Synthetic caption/);
   expect(history.filter(page => page.kind === 'image').map(page => page.text).join('')).toContain('Synthetic credit');
 });
 

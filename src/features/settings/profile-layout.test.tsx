@@ -20,7 +20,7 @@ let tree: ReactTestRenderer | undefined;
 let translations: i18n;
 const journal: JournalContextValue = {
   metadata: {}, principalId: 'guest', ready: true, error: null, state: { version: 1, bookmarks: [], stamps: [] },
-  sync: { phase: 'local' }, syncNow() {}, retry() {}, save: async () => true, award: async () => true,
+  sync: { phase: 'local' }, syncNow() {}, retry() {}, save: async () => true, editMetadata: vi.fn(async () => true), award: async () => true,
 };
 beforeEach(async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true, __DEV__: false });

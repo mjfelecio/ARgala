@@ -34,7 +34,7 @@ beforeEach(async()=>{
  Object.assign(globalThis,{IS_REACT_ACT_ENVIRONMENT:true,__DEV__:false});Object.assign(controls,{focused:true,active:true,position:{latitude:10,longitude:124},back:[]});
  translations=createInstance();await translations.use(initReactI18next).init({...localizationOptions,lng:'en',react:{useSuspense:false}});
  client=new QueryClient({defaultOptions:queryClient.getDefaultOptions()});setPlaceSelection(client,place,'en',Date.now());
- journal={principalId:'guest',ready:true,error:null,metadata:{},state:{version:1,bookmarks:[],stamps:[]},sync:{phase:'local'},syncNow:vi.fn(),retry:vi.fn(),save:vi.fn(async()=>true),award:vi.fn(async()=>true)};
+ journal={principalId:'guest',ready:true,error:null,metadata:{},state:{version:1,bookmarks:[],stamps:[]},sync:{phase:'local'},syncNow:vi.fn(),retry:vi.fn(),save:vi.fn(async()=>true),editMetadata: vi.fn(async () => true), award:vi.fn(async()=>true)};
  vi.spyOn(BackHandler,'addEventListener').mockImplementation((_event,callback)=>{const handler=callback as ()=>boolean;controls.back.push(handler);return {remove:()=>{controls.back=controls.back.filter(item=>item!==handler);}};});
 });
 afterEach(async()=>{await act(async()=>tree?.unmount());tree=undefined;client.clear();vi.restoreAllMocks();});

@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from 'heroui-native/button';
 import { useThemeColor } from 'heroui-native/hooks';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { destinationIds, type DestinationId } from '@/features/destinations/catalog';
+import { destinationIds, type DestinationId, type DestinationMedia } from '@/features/destinations/catalog';
 import { useSettings } from '@/features/settings/provider';
 import { FocusedStatusBar } from '@/features/navigation/focused-status-bar';
 import { useAppActive } from '@/lib/use-app-active';
@@ -34,8 +34,8 @@ import type { Coordinate } from '@/features/location/geo';
 import type { NearbyHeadingStatus } from './nearby-mode';
 import { NearbyControls, NearbyResults } from './nearby-controls';
 
-export type SessionExperienceProps = { introductionMemory?: IntroductionMemory; preparation?: React.ReactNode; sceneLoader: typeof loadRingScene; audioManifest?: AudioManifest; identity: SessionIdentity; freshEligible(): boolean; content: readonly RingContent[]; galleryMediaIds?: readonly string[]; entryReady?: boolean; onEstablished?(): void; onExit?(): void; onReturn?(): void; title?: string; guidance?: React.ReactNode; progressFeedback?: React.ReactNode; unsupportedFallback?: React.ReactNode; developmentNoticeKey?: string; preflightNoticeKey?: string };
-export function DestinationArSessionExperience({ sceneLoader, introductionMemory, preparation, audioManifest, identity, freshEligible, content, galleryMediaIds, entryReady = true, onEstablished, onExit, onReturn, title, guidance, progressFeedback, unsupportedFallback, developmentNoticeKey, preflightNoticeKey }: SessionExperienceProps) {
+export type SessionExperienceProps = { introductionMemory?: IntroductionMemory; preparation?: React.ReactNode; cover?: DestinationMedia; sceneLoader: typeof loadRingScene; audioManifest?: AudioManifest; identity: SessionIdentity; freshEligible(): boolean; content: readonly RingContent[]; galleryMediaIds?: readonly string[]; entryReady?: boolean; onEstablished?(): void; onExit?(): void; onReturn?(): void; title?: string; guidance?: React.ReactNode; progressFeedback?: React.ReactNode; unsupportedFallback?: React.ReactNode; developmentNoticeKey?: string; preflightNoticeKey?: string };
+export function DestinationArSessionExperience({ sceneLoader, introductionMemory, preparation, cover, audioManifest, identity, freshEligible, content, galleryMediaIds, entryReady = true, onEstablished, onExit, onReturn, title, guidance, progressFeedback, unsupportedFallback, developmentNoticeKey, preflightNoticeKey }: SessionExperienceProps) {
   const { t } = useTranslation(); const focused = useIsFocused(); const active = useAppActive();
   const utilityInk = useThemeColor('foreground');
   const stack = useNavigation<NativeStackNavigationProp<Record<string, object | undefined>>>('/(app)');
@@ -128,7 +128,6 @@ export function DestinationArSessionExperience({ sceneLoader, introductionMemory
     return () => clearTimeout(timer);
   }, [readyView, viewMode, completeView]);
   const revealing = session.phase === 'reveal' || session.phase === 'limited' && session.revealedCount < content.length;
-  const compactUtilities = scene.height > 0 && scene.height < 600;
   const showLiveGuidance = session.phase === 'limited' || revealing || poseRequired || help;
   const preparing = !startup.mountScene && !session.established;
   if (results) return <NearbyResults nearby={nearby} origin={results.origin}
@@ -152,7 +151,7 @@ export function DestinationArSessionExperience({ sceneLoader, introductionMemory
           visibleTileCount={session.phase === 'reveal' ? Infinity : session.revealedCount} deployment={session.phase === 'reveal' ? variant : undefined} interactive={exploring && !help} effectsEnabled={!help} />
       </SceneBoundary>
     </View>}
-    <ArUtilityChrome appearance={preparing ? 'page' : 'camera'} viewportHeight={scene.height} titleKey={identity.provenance === 'development' ? 'destinationRing.title' : 'arShowcase.title'} title={title} onReturn={onReturn} onExit={() => { close(); onExit?.(); }} actions={startup.phase === 'live' ? <>
+    <ArUtilityChrome cover={cover} appearance={preparing ? 'page' : 'camera'} viewportHeight={scene.height} titleKey={identity.provenance === 'development' ? 'destinationRing.title' : 'arShowcase.title'} title={title} onReturn={onReturn} onExit={() => { close(); onExit?.(); }} actions={startup.phase === 'live' ? <>
       <Button variant="secondary" accessibilityLabel={t('destinationRing.help')} accessibilityState={{ expanded: help }} onPress={() => setHelp(value => !value)}><Button.Label>{t('destinationRing.help')}</Button.Label></Button>
     </> : undefined} underHeader={startup.phase === 'live' && supportsViews && !help &&
       <View testID="ar-view-selector" accessibilityRole="tablist" accessibilityLabel={t('arNearby.mode')}
@@ -167,13 +166,14 @@ export function DestinationArSessionExperience({ sceneLoader, introductionMemory
       bottom={startup.phase === 'live' && !help ? <>
       {nearbyView && <NearbyControls signedIn={signedIn} nearby={nearby} heading={heading} trackingLost={session.phase === 'limited'}
         disabled={!readyView || viewMode.phase !== 'ready'} resultsEnabled={browsingNearby} onShowResults={showResults} />}
-      {detailsView && <><ArPhotoControls capture={capture} running={exploring && focused && active} compact={compactUtilities} sessionKey={`${sessionKey}:${startup.attempt}`} leadingAction={
-        <Button variant="secondary" isIconOnly={compactUtilities} className={compactUtilities ? 'size-12 p-0' : 'min-h-12'} accessibilityLabel={t('destinationRing.recenter')} isDisabled={!exploring} onPress={() => controls.current?.recenter()}>{compactUtilities ? <Ionicons name="scan-outline" size={22} color={utilityInk} accessible={false} /> : <Button.Label>{t('destinationRing.recenter')}</Button.Label>}</Button>
-      } />
-      {readerControls?.readerAvailable && exploring && focused && active && <View testID="ar-reading-controls" className="flex-row items-center gap-2" pointerEvents="box-none">
-        <Button variant="secondary" className="min-h-12 min-w-12 px-3" accessibilityLabel={t('destinationRing.decreaseTextSize')} isDisabled={reading.size === 'small'} onPress={() => readerControls.changeReadingSize?.(-1)}><Button.Label>{t('destinationRing.smaller')}</Button.Label></Button>
-        <Button variant="secondary" className="min-h-12 min-w-12 px-3" accessibilityLabel={t('destinationRing.increaseTextSize')} isDisabled={reading.size === 'large'} onPress={() => readerControls.changeReadingSize?.(1)}><Button.Label>{t('destinationRing.larger')}</Button.Label></Button>
-      </View>}
+      {detailsView && <><ArPhotoControls capture={capture} running={exploring && focused && active} sessionKey={`${sessionKey}:${startup.attempt}`} leadingAction={
+        <Button variant="secondary" isIconOnly className="size-12 p-0" accessibilityLabel={t('destinationRing.recenter')} isDisabled={!exploring} onPress={() => controls.current?.recenter()}>
+          <Ionicons name="scan-outline" size={22} color={utilityInk} accessible={false} />
+        </Button>
+      } trailingAction={readerControls?.readerAvailable && exploring && focused && active && <View testID="ar-reading-controls" className="flex-row items-center gap-2" pointerEvents="box-none">
+        <Button variant="secondary" className="size-12 p-0" accessibilityLabel={t('destinationRing.decreaseTextSize')} isDisabled={reading.size === 'small'} onPress={() => readerControls.changeReadingSize?.(-1)}><Button.Label>{t('destinationRing.smaller')}</Button.Label></Button>
+        <Button variant="secondary" className="size-12 p-0" accessibilityLabel={t('destinationRing.increaseTextSize')} isDisabled={reading.size === 'large'} onPress={() => readerControls.changeReadingSize?.(1)}><Button.Label>{t('destinationRing.larger')}</Button.Label></Button>
+      </View>} />
       {reading.error && <View testID="ar-reading-feedback" className="w-full gap-2">
         <Text accessibilityRole="alert" className="font-sans text-sm text-white">{t(`destinationRing.${reading.error}`)}</Text>
         <Action title={t('common.retry')} onPress={() => void reading.retry()} disabled={reading.pending} />

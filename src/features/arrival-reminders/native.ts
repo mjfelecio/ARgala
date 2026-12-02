@@ -67,5 +67,5 @@ export function createReminderNative({task:getTask=optionalTaskManager,notificat
 }
 export const reminderNative=createReminderNative();
 export async function scheduleReminder(selection:ReminderSelection){const n=optionalNotifications();const destination=getDestination(selection.destinationId);if(!n||!destination)return;const text=copy(selection.locale);
- await n.scheduleNotificationAsync({identifier:notificationIdentifier(selection),content:{title:text.notificationTitle,body:text.notificationBody.replace('{{destination}}',destinationName(destination)),data:{kind:'destination-arrival',destinationId:selection.destinationId,generation:selection.generation}},trigger:{channelId:REMINDER_CHANNEL}});
+ await n.scheduleNotificationAsync({identifier:notificationIdentifier(selection),content:{title:text.notificationTitle,body:text.notificationBody.replace('{{destination}}',destinationName(destination, selection.locale)),data:{kind:'destination-arrival',destinationId:selection.destinationId,generation:selection.generation}},trigger:{channelId:REMINDER_CHANNEL}});
 }

@@ -25,7 +25,7 @@ import { simulateArEntry } from '@/features/destination-ar/simulation-loader';
 import { isViroSpikeEnabled } from '@/features/destination-ar/dev-guard';
 import { ArrivalInvitation } from '@/features/destinations/arrival-invitation';
 import { useEntranceArrival } from '@/features/destinations/entrance-arrival-context';
-import { EntranceArrivalBanner, EntranceArrivalGuidance } from '@/features/destinations/entrance-arrival-guidance';
+import { EntranceArrivalGuidance } from '@/features/destinations/entrance-arrival-guidance';
 import { ArrivalFieldPanel } from '@/features/destinations/arrival-field-panel';
 import { ArrivalUnlock, ArrivalUnlockPreview } from '@/features/destinations/arrival-unlock';
 import { DISCOVERY } from '@/config/limits';
@@ -295,6 +295,7 @@ function MapContent({ position, locationReady, accuracy, locationStatus, locatio
   }
   const state: HomePlaceSheetState = selectedId || featured ? 'selected' : nearby.isFetching ? 'loading' : nearby.error ? 'failed' : nearby.isSuccess ? nearby.data.length ? 'results' : 'empty' : 'unsearched';
   const error = featured ? null : selectedId ? !complete && details.error : nearby.error;
+  const attributedPlaces = [...(nearby.data ?? []), ...(details.data ? [details.data] : []), ...(handoff.data ? [handoff.data] : [])];
   return <StyledSafeAreaView className="flex-1 bg-surface" edges={['left', 'right']}>
     <FocusedStatusBar style="dark" />
     <View testID="home-map-scene" className="flex-1" onLayout={event => {
@@ -318,7 +319,6 @@ function MapContent({ position, locationReady, accuracy, locationStatus, locatio
       onLayout={(event) => setHeaderHeight(event.nativeEvent.layout.height + insets.top)}
       onOpenAr={() => router.navigate('/ar')} onOpenDestinations={() => router.navigate('/destinations')}
       onOpenSavedPlaces={() => { if (canInteract()) router.navigate('/saved-places'); }} />
-    <EntranceArrivalBanner show={entranceArrival.snapshot?.showNotice === true} />
     </View>
     <MapRecenter disabled={!enabled} position={sheetPosition} onPress={() => enabled && map.current?.animateToRegion({ ...position, latitudeDelta: 0.02, longitudeDelta: 0.02 }, 400)} />
     <HomePlaceSheet saveAction={<>{featured ? <SavePlaceAction variant="outline" className="h-auto min-h-12 w-full py-3" reference={{kind:'featured',id:featured.id}} aliases={featuredBookmarkAliases(featured.id, journal?.state.bookmarks ?? [])} /> : selectedId ? <SavePlaceAction variant="outline" className="h-auto min-h-12 w-full py-3" reference={{kind:'google',id:selectedId}} placeName={place?.name ?? seed?.name} pin={place && (completeSnapshot?.updatedAt ?? seed?.capturedAt) ? { coordinates: place.coordinates, capturedAt: completeSnapshot?.updatedAt ?? seed!.capturedAt! } : undefined} /> : null}<JournalFeedback/></>} geometry={sheetGeometry} animatedPosition={sheetPosition} key={selectionKey} state={state} selectedPlace={place ?? null} selectionName={seed?.name} hasSelection={!!selectedId || !!featured}
@@ -344,7 +344,7 @@ function MapContent({ position, locationReady, accuracy, locationStatus, locatio
       onRetrySearch={() => submitSearch(committedRequest)} onClosePlace={() => select(null)} onDetails={() => { if (!complete) select(selectedId, seed ?? undefined); }} onDirections={directions}
       onOpenGoogle={place || selectedId ? () => { if (canInteract()) open(place?.mapsUri ?? googleMapsPlaceUrl({ providerId: featured ? displayGooglePlaceId(featured.id) : selectedId ?? undefined, name: place?.name ?? seed?.name ?? selectedId ?? '', coordinates: place?.coordinates })); } : undefined}
       onMeasuredHeight={setSheetHeight} containerHeight={sceneSize.height} maxHeight={maxSheetHeight}
-      attributions={<ProviderAttributions places={[...(nearby.data ?? []), ...(details.data ? [details.data] : []), ...(handoff.data ? [handoff.data] : [])]} />} />
+      attributions={attributedPlaces.some(place => place.attributions.length > 0) ? <ProviderAttributions places={attributedPlaces} /> : null} />
     {featured && onsite && <ArrivalUnlock eligible={active && focused && contentReady && arrivalState?.eligible === true}
       destinationTitle={destinationName(featured, language)} language={language} claimUnlock={arSource.claimUnlock} onLaunch={launchAr} />}
     </View>

@@ -22,7 +22,7 @@ import { simulateArEntry } from '@/features/destination-ar/simulation-loader';
 import { isViroSpikeEnabled } from '@/features/destination-ar/dev-guard';
 import { ArrivalInvitation } from '@/features/destinations/arrival-invitation';
 import { useEntranceArrival } from '@/features/destinations/entrance-arrival-context';
-import { EntranceArrivalBanner, EntranceArrivalGuidance } from '@/features/destinations/entrance-arrival-guidance';
+import { EntranceArrivalGuidance } from '@/features/destinations/entrance-arrival-guidance';
 import { ArrivalFieldPanel } from '@/features/destinations/arrival-field-panel';
 import { ArrivalUnlock, ArrivalUnlockPreview } from '@/features/destinations/arrival-unlock';
 import { createRoutePreviewIntent } from './route-preview-intent';
@@ -165,9 +165,6 @@ function Preview({ token }: { token: unknown }) {
           <Text accessibilityRole="header" className="shrink font-sans text-card font-ui-semibold text-brand-strong">{t('directions.title')}</Text>
         </View>
       </View>
-      {entranceArrival.snapshot?.showNotice && <View className="absolute inset-x-0" style={{ top: headerHeight }} pointerEvents="none">
-        <EntranceArrivalBanner show />
-      </View>}
       <View testID="route-preview-dock" className="absolute inset-0" pointerEvents="box-none">
       <RoutePreviewSheet geometry={sheetGeometry} height={viewportHeight} headerHeight={headerHeight} bottomInset={insets.bottom} position={sheetPosition}
         onOccupation={setDockHeight} onSettledHeight={setSettledDockHeight}>
@@ -179,7 +176,7 @@ function Preview({ token }: { token: unknown }) {
           }}>
           <View className="flex-row items-center justify-between gap-2">
             <Text accessibilityRole="header" accessibilityLabel={place?.name} numberOfLines={2} className="flex-1 font-sans text-section font-ui-bold text-brand-strong">{place?.name ?? t('directions.title')}</Text>
-            <Button isIconOnly variant="ghost" className="size-12" accessibilityLabel={t(expanded ? 'map.collapse' : 'map.expand')} accessibilityState={{ expanded }} onPress={toggle}>
+            <Button isIconOnly variant="ghost" className="size-12" accessibilityLabel={t(expanded ? 'directions.hideJourney' : 'directions.showJourney')} accessibilityState={{ expanded }} onPress={toggle}>
               <Ionicons name={expanded ? 'chevron-down-outline' : 'chevron-up-outline'} size={22} color={accent} />
             </Button>
           </View>

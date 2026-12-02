@@ -27,6 +27,17 @@ function JournalOwner({principalId,account,children}:PropsWithChildren<{principa
   if(!live.current||!ready)return false;
   try{const result=await repository.save(principalId,ref,saved,nextMetadata,aliases,()=>live.current);if(!live.current)return false;setState(result.journal);setMetadata(result.metadata);setError(null);setEditEpoch(e=>e+1);return true;}catch{if(live.current)setError('journal.saveFailed');return false;}
  },[principalId,ready]);
+ const editMetadata = useCallback(async (reference: Bookmark, draft: BookmarkMetadata, isCurrent: () => boolean) => {
+  const current = () => live.current && ready && isCurrent();
+  if (!current()) return false;
+  try {
+   const result = await repository.editMetadata(principalId, reference, draft, current);
+   if (live.current) { setMetadata(result.metadata); setError(null); }
+   return current();
+  } catch {
+   return false;
+  }
+ }, [principalId, ready]);
  // Expiry removes coordinates from the durable envelope even when no further save occurs.
  useEffect(()=>{
   if(!ready||!active)return;
@@ -43,5 +54,5 @@ function JournalOwner({principalId,account,children}:PropsWithChildren<{principa
   if(entry.simulated||entry.kind!=='approved'||entry.identity.provenance!=='verified'||entry.identity.principalId!==principalId)return false;
   return change(s=>stampDestination(s,entry.destination.id,Date.now(),'verified'));
  },[change,principalId]);
- return <JournalContext.Provider value={{state,metadata,ready,error,principalId,sync:sync.status,syncNow:sync.syncNow,retry:()=>setAttempt(x=>x+1),save,award}}>{children}</JournalContext.Provider>;
+ return <JournalContext.Provider value={{state,metadata,ready,error,principalId,sync:sync.status,syncNow:sync.syncNow,retry:()=>setAttempt(x=>x+1),save,editMetadata,award}}>{children}</JournalContext.Provider>;
 }

@@ -16,7 +16,8 @@ let translations: i18n;
 let running: boolean; let sessionKey: string; let nativeCapture: NativeCapture | null;
 let resource: PhotoResource;
 let leadingAction: React.ReactNode;
-const view = () => <I18nextProvider i18n={translations}>{withHeroUI(<ArPhotoControls running={running} sessionKey={sessionKey} capture={nativeCapture} leadingAction={leadingAction} />)}</I18nextProvider>;
+let trailingAction: React.ReactNode;
+const view = () => <I18nextProvider i18n={translations}>{withHeroUI(<ArPhotoControls running={running} sessionKey={sessionKey} capture={nativeCapture} leadingAction={leadingAction} trailingAction={trailingAction} />)}</I18nextProvider>;
 const output = () => JSON.stringify(tree?.toJSON());
 const button = (key: string) => tree!.root.findAllByType('button').find(b => b.props.accessibilityLabel === translations.t(key))!;
 async function mount() { await act(async () => { tree = create(view()); }); }
@@ -26,6 +27,7 @@ async function press(key: string) { await act(async () => button(key).props.onPr
 beforeEach(async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true, __DEV__: false });
   leadingAction = undefined;
+  trailingAction = undefined;
   running = true; sessionKey = 'principal/admission/destination/frame1'; nativeCapture = vi.fn();
   resource = { uri: 'file:///private/captured.jpg', save: vi.fn(async () => {}), share: vi.fn(async () => {}), dispose: vi.fn() };
   boundary.capture.mockReset().mockResolvedValue(resource);
@@ -85,8 +87,12 @@ it.each(['en', 'ja', 'ko'] as const)('translates real %s known errors, unknown f
     expect(output()).not.toContain('PRIVATE_SHARE_ERROR');
   }
 });
-it('hides capture when no current native navigator is available', async () => {
-  nativeCapture = null; await mount(); expect(tree!.root.findAllByType('button')).toHaveLength(0); expect(boundary.capture).not.toHaveBeenCalled();
+it('keeps capture disabled until the native navigator is available', async () => {
+  nativeCapture = null; await mount();
+  expect(button('arPhoto.capture').props.disabled).toBe(true);
+  nativeCapture = vi.fn(); await update();
+  expect(button('arPhoto.capture').props.disabled).toBe(false);
+  expect(boundary.capture).not.toHaveBeenCalled();
 });
 it('shows a localized failed-image state and keeps discard available', async () => {
   await mount(); await press('arPhoto.capture'); await act(async () => tree!.root.findByType('img').props.onError());
@@ -102,7 +108,7 @@ it.each(['en', 'ja', 'ko'] as const)('keeps capture labeling stable and announce
   await press('arPhoto.capture');
   expect(layoutClasses()).toBe(idleClass);
   expect(button('arPhoto.capture').props.accessibilityState.busy).toBe(true);
-  expect(button('arPhoto.capture').findAllByType('text' as React.ElementType).flatMap(node => node.children).join('')).toContain(translations.t('arPhoto.capture'));
+  expect(button('arPhoto.capture').findAllByType('text' as React.ElementType).flatMap(node => node.children).join('')).not.toContain(translations.t('arPhoto.capture'));
   expect(tree!.root.findByProps({ testID: 'ar-photo-processing' }).props.accessibilityLiveRegion).toBe('polite');
   expect(output()).toContain(translations.t('arPhoto.preparing'));
   expect(translations.t('arPhoto.preparing')).not.toBe('arPhoto.preparing');
@@ -196,5 +202,26 @@ it('keeps the leading action available when capture has no live owner', async ()
   leadingAction = <Native.Text testID="recenter-action">Recenter</Native.Text>;
   running = false; await mount();
   expect(tree!.root.findAllByProps({ testID: 'recenter-action' }).length).toBeGreaterThan(0);
-  expect(tree!.root.findAllByType('button')).toHaveLength(0);
+  expect(button('arPhoto.capture').props.disabled).toBe(true);
+});
+
+it('keeps recenter, capture and reading actions in one row during recovery', async () => {
+  leadingAction = <Native.Text testID="recenter-action">Recenter</Native.Text>;
+  trailingAction = <Native.Text testID="reading-actions">Reading actions</Native.Text>;
+  running = false;
+  await mount();
+  const row = () => tree!.root.findByProps({ testID: 'ar-photo-actions' });
+  const checkRow = () => {
+    expect(row().props.className).toContain('flex-row');
+    expect(row().props.className).not.toContain('flex-wrap');
+    expect(row().findByProps({ testID: 'recenter-action' })).toBeDefined();
+    expect(row().findByProps({ testID: 'reading-actions' })).toBeDefined();
+    expect(row().findAllByType('button')).toContain(button('arPhoto.capture'));
+  };
+  checkRow();
+  expect(button('arPhoto.capture').props.disabled).toBe(true);
+  running = true;
+  await update();
+  checkRow();
+  expect(button('arPhoto.capture').props.disabled).toBe(false);
 });
