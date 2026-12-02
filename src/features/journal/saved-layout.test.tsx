@@ -1,5 +1,6 @@
 import { withHeroUI } from '@/test/native-ui';
 import React from 'react';
+import { Alert } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { createInstance, type i18n } from 'i18next';
 import { I18nextProvider, initReactI18next } from 'react-i18next';
@@ -28,6 +29,12 @@ let client:QueryClient;
 const id = `REVIEW_ONLY_${'x'.repeat(180)}`;
 function render(child:React.ReactNode=<SavedPlacesScreen/>) { return withHeroUI(<I18nextProvider i18n={translations}><QueryClientProvider client={client}><JournalContext.Provider value={journal}>{child}</JournalContext.Provider></QueryClientProvider></I18nextProvider>); }
 async function mount() { await act(async () => { tree = create(render()); }); }
+async function confirmRemoval() {
+  const buttons = vi.mocked(Alert.alert).mock.lastCall?.[2];
+  expect(buttons?.map(button => button.style)).toEqual(['cancel', 'destructive']);
+  expect(journal.save).not.toHaveBeenCalled();
+  await act(async () => buttons?.[1].onPress?.());
+}
 const output = () => JSON.stringify(tree!.toJSON());
 beforeEach(async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true, __DEV__: false });
@@ -35,7 +42,7 @@ beforeEach(async () => {
   client=new QueryClient({defaultOptions:queryClient.getDefaultOptions()});notifyManager.setScheduler(cb=>cb());
   vi.mocked(placesService.details).mockReset().mockResolvedValue(knownPlace);
   translations = createInstance(); await translations.use(initReactI18next).init({ ...localizationOptions, lng: 'en', react: { useSuspense: false } });
-  journal = { metadata:{}, principalId: 'guest', ready: true, error: null, state: { version: 1, bookmarks: [{ kind: 'google', id }], stamps: [] }, sync: { phase: 'local' }, syncNow: vi.fn(), retry: vi.fn(), save: vi.fn(async () => true), award: vi.fn(async () => true) };
+  journal = { metadata:{}, principalId: 'guest', ready: true, error: null, state: { version: 1, bookmarks: [{ kind: 'google', id }], stamps: [] }, sync: { phase: 'local' }, syncNow: vi.fn(), retry: vi.fn(), save: vi.fn(async () => true), editMetadata: vi.fn(async () => true), award: vi.fn(async () => true) };
 });
 afterEach(async () => { await act(async () => tree?.unmount()); tree = undefined;client.clear();notifyManager.setScheduler(cb=>setTimeout(cb,0));vi.useRealTimers();vi.restoreAllMocks(); });
 it('passes the complete 1,000-bookmark collection to a bounded virtualized list', async () => {
@@ -59,6 +66,7 @@ it.each(['en', 'ja', 'ko'])('keeps %s identifiers private and Open explicit with
   expect(router.navigate).toHaveBeenCalledWith({pathname:'/',params:{placeId:id,selectionToken:expect.any(String)}});
   const target=vi.mocked(router.navigate).mock.calls.at(-1)![0] as unknown as {params:{selectionToken:string}};expect(claimMapSelectionIntent(client,target.params.selectionToken,'guest')?.providerId).toBe(id);
   await act(async () => { await remove.props.onPress(); });
+  await confirmRemoval();
   expect(journal.save).toHaveBeenCalledExactlyOnceWith({ kind: 'google', id }, false);
   await act(async () => { await translations.changeLanguage(locale === 'en' ? 'ja' : 'en'); });
   expect(output()).toContain(translations.t('journal.openShort'));
@@ -195,7 +203,7 @@ it('offers explicit rename for old ID-only entries and never fills the field fro
  await act(async()=>rename.props.onPress());const field=tree!.root.findAllByType('input').find(n=>n.props.accessibilityLabel===translations.t('journalCleanup.label'))!;
  expect(field.props.value).toBe('');await act(async()=>field.props.onChangeText('My own name'));
  await act(async()=>tree!.root.findAllByType('button').find(n=>n.props.accessibilityLabel===translations.t('journalCleanup.confirm'))!.props.onPress());
- expect(journal.save).toHaveBeenCalledWith({kind:'google',id},true,{label:'My own name'});expect(placesService.details).not.toHaveBeenCalled();
+ expect(journal.editMetadata).toHaveBeenCalledWith({kind:'google',id},{label:'My own name'},expect.any(Function));expect(placesService.details).not.toHaveBeenCalled();
 });
 it('keeps labels after pin expiry and opens an expired bookmark without coordinates',async()=>{
  journal.metadata[`google:${id}`]={label:'Permanent user label',pin:{coordinates:{latitude:10,longitude:124},capturedAt:Date.now()-30*86400000}};await mount();
@@ -208,6 +216,7 @@ it.each([true,false])('renders matched Google aliases once with curated identity
  await mount();expect(tree!.root.findByType('virtualized-list' as React.ElementType).props.data).toHaveLength(1);expect(output()).toContain(destinationName(getDestination('D01')!));expect(JSON.stringify(journal.state)).toBe(before);
  await act(async()=>openButton().props.onPress());expect(router.push).toHaveBeenCalledWith({pathname:'/destinations/[destinationId]',params:{destinationId:'D01'}});expect(placesService.details).not.toHaveBeenCalled();
  const remove=tree!.root.findAllByType('button').find(n=>n.props.accessibilityLabel===translations.t('journal.remove'))!;await act(async()=>remove.props.onPress());
+ await confirmRemoval();
  if(featured)expect(journal.save).toHaveBeenCalledWith({kind:'featured',id:'D01'},false,undefined,[{kind:'google',id}]);else expect(journal.save).toHaveBeenCalledWith({kind:'google',id},false);
 });
 it.each(['principal','blur','unmount'])('retires a retained saved-open callback after %s replacement',async reason=>{
@@ -237,6 +246,33 @@ it.each([false, true])('opens legacy ACLC as D10 and removes only its saved grou
  expect(router.push).toHaveBeenCalledExactlyOnceWith({pathname:'/destinations/[destinationId]',params:{destinationId:'D10'}});
  const remove = tree!.root.findAllByType('button').find(node => node.props.accessibilityLabel === translations.t('journal.remove'))!;
  await act(async()=>remove.props.onPress());
+ await confirmRemoval();
  if (both) expect(journal.save).toHaveBeenCalledExactlyOnceWith(current,false,undefined,[legacy]);
  else expect(journal.save).toHaveBeenCalledExactlyOnceWith(legacy,false);
+});
+
+it('keeps a fresh provider address and the user’s own note visible through rename', async () => {
+  journal.metadata[`google:${id}`] = { label: 'Original label', note: 'My own address' };
+  const description = 'Provider description';
+  client.setQueryData(['place-details', id, 'en'], { ...knownPlace, description });
+  vi.mocked(journal.editMetadata).mockImplementation(async (_, metadata) => {
+    journal.metadata[`google:${id}`] = metadata;
+    return true;
+  });
+  await mount();
+  const button = (key: string) => tree!.root.findAllByType('button')
+    .find(node => node.props.accessibilityLabel === translations.t(key))!;
+  await act(async () => button('journalCleanup.rename').props.onPress());
+  const input = tree!.root.findAllByType('input')
+    .find(node => node.props.accessibilityLabel === translations.t('journalCleanup.label'))!;
+  await act(async () => input.props.onChangeText('Renamed place'));
+  await act(async () => button('journalCleanup.confirm').props.onPress());
+  journal = { ...journal, metadata: { ...journal.metadata } };
+  await act(async () => tree!.update(render()));
+  expect(output()).toContain('Renamed place');
+  expect(output()).toContain('My own address');
+  expect(output()).toContain(knownPlace.address);
+  expect(output()).toContain(description);
+  expect(journal.save).not.toHaveBeenCalled();
+  expect(placesService.details).not.toHaveBeenCalled();
 });

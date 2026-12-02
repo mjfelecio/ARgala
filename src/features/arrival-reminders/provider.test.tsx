@@ -81,12 +81,12 @@ it('localizes one-shot statuses and turns off only the selected destination imme
  seedReminders(true);
  await mount();
  expect(reminderText()).toContain(i18n.t('reminders.statusActive'));
- expect(reminderText()).toContain(i18n.t('reminders.statusUsed'));
+ expect(reminderText()).not.toContain(i18n.t('reminders.statusUsed'));
  await act(async () => { await i18n.changeLanguage('ja'); });
  const name = destinationName(getDestination('D01')!, 'ja');
  expect(reminderText()).toContain(name);
  expect(reminderText()).toContain(i18n.t('reminders.statusActive'));
- expect(reminderText()).toContain(i18n.t('reminders.statusUsed'));
+ expect(reminderText()).not.toContain(i18n.t('reminders.statusUsed'));
  expect(reminderText()).not.toContain(i18n.t('reminders.off'));
  const disable = tree.root.findAllByType('button').find(node => node.props.accessibilityLabel === i18n.t('reminders.disableFor', { destination: name }))!;
  expect(disable).toBeDefined();

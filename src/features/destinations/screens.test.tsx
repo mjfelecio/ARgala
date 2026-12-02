@@ -280,7 +280,7 @@ it('gives every guide activity, preparation and safety item a noninteractive pre
 it('recognizes and removes a legacy Google alias on the featured destination page',async()=>{
  const alias={kind:'google' as const,id:'ChIJVREKfDnlBzMRfl4RQPJlsoU'};
  const save=vi.fn(async()=>true);
- const journal:JournalContextValue={state:{...emptyJournal(),bookmarks:[alias]},metadata:{},ready:true,error:null,principalId:'guest',sync:{phase:'local'},save,award:async()=>false,syncNow:()=>{},retry:()=>{}};
+ const journal:JournalContextValue={state:{...emptyJournal(),bookmarks:[alias]},metadata:{},ready:true,error:null,principalId:'guest',sync:{phase:'local'},save,editMetadata: vi.fn(async () => true), award:async()=>false,syncNow:()=>{},retry:()=>{}};
  await mount(<JournalContext.Provider value={journal}><DestinationScreen/></JournalContext.Provider>);
  const remove=button('journal.remove');expect(remove).toBeDefined();await act(async()=>remove!.props.onPress());
  expect(save).toHaveBeenCalledExactlyOnceWith({kind:'featured',id:'D01'},false,undefined,[alias]);
@@ -321,7 +321,7 @@ it('recognizes and removes the legacy ACLC bookmark in permanent D10 details', a
  const save = vi.fn(async()=>true);
  const journal: JournalContextValue = {
    state:{...emptyJournal(),bookmarks:[legacy,{kind:'featured',id:'D01'}]},metadata:{},ready:true,error:null,
-   principalId:'guest',sync:{phase:'local'},save,award:async()=>false,syncNow:()=>{},retry:()=>{},
+   principalId:'guest',sync:{phase:'local'},save,editMetadata: vi.fn(async () => true), award:async()=>false,syncNow:()=>{},retry:()=>{},
  };
  controls.params = {destinationId:'D10'};
  await mount(<JournalContext.Provider value={journal}><DestinationScreen/></JournalContext.Provider>);

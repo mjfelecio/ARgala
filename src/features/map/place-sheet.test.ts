@@ -12,7 +12,7 @@ const place = { id: 'google:one', provider: 'google' as const, providerId: 'one'
 let props: HomePlaceSheetProps;
 beforeEach(async () => {
  translations = createInstance(); await translations.use(initReactI18next).init({ ...localizationOptions, lng: 'en', react: { useSuspense: false } });
- props = { state: 'unsearched', selectedPlace: null, hasSelection: false, canRequest: true, resultCount: 0, attributions: React.createElement('aside', {}, 'Provider credit'), onRetrySearch: vi.fn(), onClosePlace: vi.fn(), onDetails: vi.fn(), onDirections: vi.fn(), onMeasuredHeight: vi.fn() };
+ props = { state: 'unsearched', selectedPlace: null, hasSelection: false, canRequest: true, resultCount: 0, attributions: null, onRetrySearch: vi.fn(), onClosePlace: vi.fn(), onDetails: vi.fn(), onDirections: vi.fn(), onMeasuredHeight: vi.fn() };
 });
 afterEach(async () => { await act(async () => tree?.unmount()); nativeUi.fontScale=1; nativeUi.sheetReady=true; });
 async function render() { await act(async () => { tree = create(React.createElement(I18nextProvider, { i18n: translations }, withHeroUI(React.createElement(HomePlaceSheet, props)))); }); }
@@ -46,10 +46,10 @@ it('satisfies the installed bottom-sheet prop contract and updates layout withou
  expect(tree.root.findByType('dialog').props.containerLayoutState).toBe(layout);
  expect(layout.get()).toEqual({height:480,offset:{top:32,bottom:16,left:0,right:0}});
 });
-it.each(['unsearched','loading','empty','results'] as const)('renders truthful %s state with visible provider credits', async (state) => {
+it.each(['unsearched','loading','empty','results'] as const)('renders truthful %s state', async (state) => {
  props.state=state; props.resultCount=2; await render();
  const keys={unsearched:'map.start',loading:'map.searching',empty:'map.empty',results:'map.results'};
- expect(content()).toContain(translations.t(keys[state], {count:2})); expect(content()).toContain('Provider credit');
+ expect(content()).toContain(translations.t(keys[state], {count:2}));
 });
 it.each([
  ['en', 'Search for a place above, or tap the search icon to explore nearby.'],
@@ -122,4 +122,14 @@ it('scales the compact peek for large text and caps it to a short viewport', asy
  await act(async()=>tree.update(React.createElement(I18nextProvider,{i18n:translations},withHeroUI(React.createElement(HomePlaceSheet,props)))));
  expect(tree.root.findByType('dialog').props.snapPoints).toEqual([120]);
  expect(tree.root.findAllByType('button').some(b=>b.props.accessibilityLabel===translations.t('map.expand'))).toBe(true);
+});
+
+it('offers a credits-only disclosure when no additional place information is available', async () => {
+ props.attributions = React.createElement('aside', {}, 'Provider credit');
+ await render();
+ expect(content()).not.toContain('Provider credit');
+ await press('map.showCredits');
+ expect(content()).toContain('Provider credit');
+ await press('map.hideCredits');
+ expect(content()).not.toContain('Provider credit');
 });

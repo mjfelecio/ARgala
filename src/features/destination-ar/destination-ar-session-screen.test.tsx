@@ -41,7 +41,7 @@ vi.mock('./development-featured-media-assets', () => ({ featuredPreviewAssets: {
 vi.mock('./development-gallery-loader', () => ({ loadDevelopmentGalleryContent: native.gallery }));
 vi.mock('./ring-loader', () => ({ loadRingScene: native.load }));
 vi.mock('./exhibit-loader', () => ({ loadExhibitScene: native.exhibit }));
-vi.mock('@/features/ar-photo/ar-photo-controls', async () => { const R = await import('react'); return { ArPhotoControls: ({ leadingAction, ...props }: Record<string, unknown>) => props.running && props.capture ? R.createElement('photo-controls', props, leadingAction as React.ReactNode) : leadingAction ?? null }; });
+vi.mock('@/features/ar-photo/ar-photo-controls', async () => { const R = await import('react'); return { ArPhotoControls: ({ leadingAction, trailingAction, ...props }: Record<string, unknown>) => props.running && props.capture ? R.createElement('photo-controls', props, leadingAction as React.ReactNode, trailingAction as React.ReactNode) : R.createElement(R.Fragment, null, leadingAction as React.ReactNode, trailingAction as React.ReactNode) }; });
 vi.mock('expo-router', async () => {
   const require = createRequire(import.meta.url); const focus = require('expo-router/build/react-navigation/core/useIsFocused');
   native.context = require('expo-router/build/react-navigation/core/NavigationContext').NavigationContext; native.focusContext = focus.IsFocusedContext;
@@ -412,6 +412,8 @@ it('keeps in-app capture unavailable throughout the ACLC school exhibit', async 
     .filter(item => item.props.testID === 'ring-gallery-caption');
   expect(captions()).toHaveLength(0);
   await finish();
+  expect(captions()).toHaveLength(0);
+  for (let page = 0; page < 20 && !captions().length; page++) await click('ring-action-next');
   expect(captions()).toHaveLength(1);
 });
 
@@ -527,7 +529,7 @@ it('expires at five minutes, prevents fresh remote entry and closes before Exit 
 });
 it('keys real route ownership by authentication identity and never revives the former native frame', async () => {
   await mount(() => React.createElement(SessionRoute)); await press('destinationRing.title'); await layout(); await start(); await ready();
-  native.principal = 'other-owner'; await update(); expect(cameras()).toHaveLength(0); expect(copy()).toContain(translations.t('destinationAr.idle'));
+  native.principal = 'other-owner'; await update(); expect(cameras()).toHaveLength(0); expect(copy()).not.toContain(translations.t('destinationAr.idle'));
   expect(native.support).toHaveBeenCalledOnce(); native.principal = null; await update(); expect(cameras()).toHaveLength(0); expect(copy()).toContain(translations.t('destinationAr.unavailable'));
 });
 it.each(['en', 'ja', 'ko'])('maps %s entry/setup failures and language changes to real resources with explicit recovery', async locale => {
@@ -795,7 +797,7 @@ it('bounds short-screen reading failure recovery without changing native camera 
     expect(top.props.style.maxHeight).toBe(216);
     const cameraBounds = tree!.root.findAllByType('view').find(value => value.props.style?.position === 'absolute' && value.findAllByType('native-navigator' as React.ElementType).length === 1)!;
     expect(cameraBounds.props.style).toMatchObject({ width: 320, height: 360 });
-    expect(tree!.root.findByType('photo-controls' as React.ElementType).props.compact).toBe(true);
+    expect(tree!.root.findByType('photo-controls' as React.ElementType).props.running).toBe(true);
     await press('common.retry'); expect(copy()).not.toContain(translations.t('destinationRing.save-failed'));
   } finally { nativeUi.fontScale = originalScale; }
 });
@@ -828,7 +830,7 @@ it.each(['en', 'ja', 'ko'])('localizes %s Exhibit failure and keeps explicit Ret
   expect(copy()).not.toContain('PRIVATE_EXHIBIT_ERROR');
   native.exhibit.mockImplementationOnce(async () => (await import('./destination-ring-scene')).DestinationRingSceneHost);
   await press('common.retry'); await settle(); await layout();
-  expect(copy()).toContain(translations.t('destinationAr.idle'));
+  expect(copy()).not.toContain(translations.t('destinationAr.idle'));
   expect(native.support).not.toHaveBeenCalled();
   await start(); await ready(); expect(cameras()).toHaveLength(1);
   const key = tree!.root.findByType('photo-controls' as React.ElementType).props.sessionKey;

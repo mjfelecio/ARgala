@@ -1,0 +1,42 @@
+{
+  "title": "位置情報の診断",
+  "heading": "{{destinationId}} · 位置情報の診断",
+  "repeated": " · 同じ測位結果のため追加確認なし",
+  "fix": "連続測位 {{status}} · {{age}} 秒前 · 精度 {{accuracy}}",
+  "boundary": "入場 {{status}} · 境界 {{distance}}",
+  "span": "範囲内の測位 {{count}}/{{required}} · 間隔 {{seconds}}/{{requiredSeconds}} 秒",
+  "waiting": "入場判定用の位置情報を待っています",
+  "content": "展示コンテンツ {{status}}",
+  "entrance": "入口 {{status}} · {{distance}}",
+  "inside": "範囲内",
+  "outside": "範囲外",
+  "status": {
+    "pending": "待機中",
+    "error": "エラー",
+    "ready": "準備完了",
+    "unavailable": "利用不可",
+    "uncertain": "判定不能",
+    "distance": "接近中",
+    "checking": "確認中",
+    "reached": "到着"
+  },
+  "reasons": {
+    "no-policy": "入場範囲がありません",
+    "inactive": "入場判定元が無効です",
+    "watcher-pending": "連続測位を待っています",
+    "watcher-error": "連続測位に失敗しました",
+    "no-fix": "連続測位結果がまだありません",
+    "invalid-time": "測位時刻が無効です",
+    "stale-fix": "測位結果が古すぎます",
+    "future-fix": "測位時刻が未来にずれています",
+    "invalid-position": "測位位置が無効です",
+    "accuracy": "精度が不明か許容範囲外です",
+    "older-fix": "測位結果が時刻順に届きませんでした",
+    "conflicting-fix": "同じ時刻の測位結果が一致しません",
+    "jump": "位置の変化が許容範囲を超えました",
+    "sample-gap": "測位間隔が空いたため確認をやり直しました",
+    "outside": "測位位置が入場範囲外です",
+    "corroborating": "範囲内での追加測位を待っています",
+    "eligible": "位置情報が入場条件を満たしています"
+  }
+}

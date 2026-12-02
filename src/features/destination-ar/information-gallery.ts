@@ -23,10 +23,7 @@ export function galleryPages<TextPage extends ContentPage>(textPages: readonly T
     }));
   });
   const prose = textPages.map(page => ({ ...page, kind: 'text' as const }));
-  if (presentation !== 'story') return [...images.flat(), ...prose];
-  // Manual visual sequence. Source offsets and media/caption identity are
-  // untouched, so changing treatment, locale or text size preserves the cursor.
-  return [...images.flatMap((pages, index) => [...pages, ...(prose[index] ? [prose[index]] : [])]), ...prose.slice(images.length)];
+  return presentation === 'story' ? [...prose, ...images.flat()] : [...images.flat(), ...prose];
 }
 export function cursorAtPage(pages: readonly GalleryPage[], page: number, locale: string, size: ReadingSize): ReadingCursor {
   const index = Math.min(pages.length - 1, Math.max(0, page)); const selected = pages[index];

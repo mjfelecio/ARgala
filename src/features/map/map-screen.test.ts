@@ -286,7 +286,7 @@ it('accepts an AR Place ID from memory without paid calls and reuses the Directi
   expect(JSON.stringify(tree!.toJSON())).toContain(destination.name);
   expect(placesService.nearby).not.toHaveBeenCalled();
   expect(placesService.details).not.toHaveBeenCalled();
-  expect(tree!.root.findByType('aside').props.places).toContainEqual(destination);
+  expect(tree!.root.findAllByType('aside')).toHaveLength(0);
   await press('placeDetails.directions');
   expect(router.push).toHaveBeenCalledWith({pathname:'/directions',params:{token:expect.any(String)}});
   expect(routeService.walking).not.toHaveBeenCalled();
@@ -339,11 +339,11 @@ it('offers floating Home controls and spends nothing on mount, pan, locale, navi
  expect(placesService.nearby).not.toHaveBeenCalled(); expect(placesService.details).not.toHaveBeenCalled(); expect(routeService.walking).not.toHaveBeenCalled();
  await press('map.search'); expect(placesService.nearby).toHaveBeenCalledTimes(1);
 });
-it('expands and collapses selected content without fetching and preserves Google credits', async () => {
+it('expands and collapses selected content without fetching', async () => {
  await selectPlace();
  await press('map.expand'); await press('map.collapse');
  expect(JSON.stringify(tree!.toJSON())).toContain(destination.name);
- expect(tree!.root.findByType('aside').props.places).toContainEqual(destination);
+ expect(tree!.root.findAllByType('aside')).toHaveLength(0);
  expect(placesService.nearby).toHaveBeenCalledTimes(1); expect(placesService.details).toHaveBeenCalledTimes(1); expect(routeService.walking).not.toHaveBeenCalled();
 });
 
@@ -445,7 +445,7 @@ it('preserves selected POI and expanded sheet through tab switches and GPS start
  expect(routeService.walking).not.toHaveBeenCalled();
 });
 
-it('keeps the expanded sheet and Google credits within the smaller scene above the tab bar', async () => {
+it('keeps the expanded sheet within the smaller scene above the tab bar', async () => {
  await selectPlace();
  await press('map.expand');
  // The navigator owns the bottom inset; the map must not reserve it again.
@@ -458,7 +458,7 @@ it('keeps the expanded sheet and Google credits within the smaller scene above t
  expect(padding.bottom).toBe(sheet.props.snapPoints[1]-sheet.props.snapPoints[0]+24);
  expect(padding.bottom).toBeGreaterThan(0);
  expect(padding.top + padding.bottom).toBeLessThan(tree!.root.findByType('map').props.style.height);
- expect(tree!.root.findAllByType('aside')).toHaveLength(1);
+ expect(tree!.root.findAllByType('aside')).toHaveLength(0);
  expect(placesService.nearby).toHaveBeenCalledTimes(1);
  expect(routeService.walking).not.toHaveBeenCalled();
 });
@@ -674,14 +674,14 @@ it('suppresses the native marker toolbar while retaining selection, Recenter, sh
  expect(map.props.toolbarEnabled).toBe(false);
  expect(map.props.customMapStyle).toBeDefined();
  expect(JSON.stringify(tree!.toJSON())).toContain(place.name);
- expect(JSON.stringify(tree!.toJSON())).toContain('Synthetic provider credit');
+ expect(JSON.stringify(tree!.toJSON())).not.toContain('Synthetic provider credit');
  await press('map.recenter');
  expect(controls.animate).toHaveBeenLastCalledWith(expect.objectContaining(controls.position), 400);
  expect(router.push).not.toHaveBeenCalled();
  await press('placeDetails.directions');
  expect(router.push).toHaveBeenCalledExactlyOnceWith({ pathname: '/directions', params: { token: expect.any(String) } });
  expect(routeService.walking).not.toHaveBeenCalled();
- await press('map.expand');
+ await press('map.showCredits');
  expect(tree!.root.findByType('map')).toBe(map);
  expect(map.props.toolbarEnabled).toBe(false);
  await press('map.openGoogle');
@@ -689,7 +689,7 @@ it('suppresses the native marker toolbar while retaining selection, Recenter, sh
  const credit = tree!.root.findAllByType('text').find(text => text.props.accessibilityRole === 'link' && text.children.includes('Synthetic provider credit'))!;
  await act(async () => credit.props.onPress());
  expect(nativeUi.openURL).toHaveBeenLastCalledWith('https://example.com/credit');
- await press('map.collapse');
+ await press('map.hideCredits');
  await press('map.recenter');
  expect(controls.animate).toHaveBeenCalledTimes(2);
  expect(tree!.root.findByType('map')).toBe(map);

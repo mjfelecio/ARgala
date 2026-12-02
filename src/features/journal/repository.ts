@@ -47,6 +47,20 @@ export class JournalRepository {
     if(!isCurrent())throw new Error('journal.ownerRetired');await this.write(principal,next);return snapshot(next);
   });}
   async change(principal:string,update:(state:Journal)=>Journal):Promise<Journal> {return (await this.changeLocal(principal,update)).journal;}
+  editMetadata(principal:string,reference:Bookmark,metadata:BookmarkMetadata,isCurrent:()=>boolean):Promise<LocalJournal> {
+    return this.serial(async()=>{
+      const local = await this.read(principal);
+      const journal = visibleJournal(local.document);
+      const key = bookmarkKey(reference);
+      if (!journal.bookmarks.some(item => bookmarkKey(item) === key)) throw new Error('journal.bookmarkRemoved');
+      const { label, note } = bookmarkMetadataSchema.parse(metadata);
+      const pin = validBookmarkPin(local.metadata[key]);
+      const next = { ...local, metadata: { ...local.metadata, [key]: { label, note, pin } } };
+      if (!isCurrent()) throw new Error('journal.ownerRetired');
+      await this.write(principal, next);
+      return snapshot(next);
+    });
+  }
   save(principal:string,reference:Bookmark,saved:boolean,metadata?:BookmarkMetadata,aliases:Bookmark[]=[],isCurrent:()=>boolean=()=>true):Promise<LocalJournal> {return this.serial(async()=>{
     const ref=bookmarkSchema.parse(reference);const aliasRefs=aliases.map(x=>bookmarkSchema.parse(x));
     const incoming=metadata?bookmarkMetadataSchema.parse(metadata):undefined;

@@ -1,0 +1,42 @@
+{
+  "title": "위치 진단",
+  "heading": "{{destinationId}} · 위치 진단",
+  "repeated": " · 같은 위치 측정값으로 추가 확인 없음",
+  "fix": "연속 측위 {{status}} · {{age}}초 전 · 정확도 {{accuracy}}",
+  "boundary": "입장 {{status}} · 경계 {{distance}}",
+  "span": "구역 내 위치 {{count}}/{{required}} · 간격 {{seconds}}/{{requiredSeconds}}초",
+  "waiting": "입장 판단에 사용할 위치 정보를 기다리는 중",
+  "content": "전시 콘텐츠 {{status}}",
+  "entrance": "입구 {{status}} · {{distance}}",
+  "inside": "구역 안",
+  "outside": "구역 밖",
+  "status": {
+    "pending": "대기 중",
+    "error": "오류",
+    "ready": "준비됨",
+    "unavailable": "사용 불가",
+    "uncertain": "판단 불가",
+    "distance": "접근 중",
+    "checking": "확인 중",
+    "reached": "도착"
+  },
+  "reasons": {
+    "no-policy": "입장 구역이 없음",
+    "inactive": "입장 판단 정보가 비활성 상태임",
+    "watcher-pending": "연속 측위를 기다리는 중",
+    "watcher-error": "연속 측위 실패",
+    "no-fix": "연속 측위 결과가 아직 없음",
+    "invalid-time": "측위 시각이 잘못됨",
+    "stale-fix": "측위 결과가 너무 오래됨",
+    "future-fix": "측위 시각이 너무 먼 미래임",
+    "invalid-position": "측위 위치가 잘못됨",
+    "accuracy": "정확도를 알 수 없거나 허용 범위를 벗어남",
+    "older-fix": "측위 결과가 시각 순서대로 도착하지 않음",
+    "conflicting-fix": "같은 시각의 측위 결과가 일치하지 않음",
+    "jump": "위치 변화가 허용 범위를 벗어남",
+    "sample-gap": "측위 간격이 길어 확인을 다시 시작함",
+    "outside": "측위 위치가 입장 구역 밖임",
+    "corroborating": "구역 안에서 추가 측위 결과를 기다리는 중",
+    "eligible": "위치 정보가 입장 조건을 충족함"
+  }
+}

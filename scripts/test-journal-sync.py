@@ -51,6 +51,12 @@ with tempfile.TemporaryDirectory(prefix='argala-journal-pg-') as directory:
                 'stamps': [{'destinationId':f'D{i:02d}','visitedAt':i} for i in range(1,11)] + [{'destinationId':'pilot-aclc','visitedAt':11}]}
         aclc_literal = json.dumps(aclc).replace("'", "''")
         assert sql(f"SELECT private.valid_travel_journal('{aclc_literal}'::jsonb);") == 't'
+        aclc_account = '10000000-0000-4000-8000-000000000003'
+        sql(f"INSERT INTO auth.users VALUES ('{aclc_account}');")
+        aclc_result = request(aclc_account, client_a, 1, 0, aclc)
+        assert aclc_result['status'] == 'applied'
+        assert aclc_result['journal']['bookmarks'] == aclc['bookmarks']
+        assert {stamp['destinationId'] for stamp in aclc_result['journal']['stamps']} == {stamp['destinationId'] for stamp in aclc['stamps']}
         saved = {**empty, 'bookmarks': [ref]}
         first = request(user_a, client_a, 1, 0, saved)
         assert first['status'] == 'applied' and first['revision'] == 1

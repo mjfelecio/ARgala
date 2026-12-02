@@ -24,6 +24,7 @@ export function ArrivalReminderProvider({children,navigationReady=true,onOpenDes
  const previousPrincipal=useRef<string|null>(null);
  useEffect(()=>{if(previousPrincipal.current&&previousPrincipal.current!==principalId)handoff.current.clear();previousPrincipal.current=principalId;void controller.setPrincipal(principalId);},[controller,principalId]);
  useEffect(()=>()=>{handoff.current.clear();void controller.setPrincipal(null);},[controller]);
+ useEffect(()=>reminderRepository.subscribeDelivery(()=>{void controller.refreshSelections().catch(()=>{});}),[controller]);
  useEffect(()=>{if(active)void controller.refresh();},[controller,active]);
  useEffect(()=>{const n=optionalNotifications();if(!n)return;const receive=(response:unknown)=>{if(handoff.current.receive(response))setTapRevision(x=>x+1);};const listener=n.addNotificationResponseReceivedListener(receive);try{receive(n.getLastNotificationResponse());}catch{/* Not supported in this installed binary. */}return()=>listener.remove();},[]);
  useEffect(()=>{if(ready&&principalId)void handoff.current.flush(principalId,reminderRepository,destinationId=>{const open=committed.current.onOpenDestination;if(open)open(destinationId);else router.push({pathname:'/destinations/[destinationId]',params:{destinationId}});},()=>committed.current.ready&&committed.current.principalId===principalId).finally(()=>{if(handoff.current.hasPending&&committed.current.ready&&committed.current.principalId===principalId)setTapRevision(x=>x+1);});},[ready,principalId,tapRevision]);

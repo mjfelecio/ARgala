@@ -33,14 +33,13 @@ export function DestinationReminderAction({ destination }: { destination: Destin
   const focused = useIsFocused();
   if (!reminder) return null;
   const { snapshot, controller } = reminder;
-  const selected = snapshot.selections.find(selection => matchesReminder(selection, destination));
+  const selected = snapshot.selections.find(selection => !selection.claimed && matchesReminder(selection, destination));
   const available = Boolean(reminderDestination(destination.id));
   const label = t(selected ? 'reminders.disable' : 'reminders.enable');
 
   return <View className="gap-3">
     <Text className="font-sans text-sm text-muted">{t('reminders.explanation')}</Text>
     {!available && <Text className="font-sans text-sm text-muted">{t('reminders.pointMissing')}</Text>}
-    {selected?.claimed && <Text className="font-sans text-sm text-muted">{t('reminders.used')}</Text>}
     <Button variant="outline" accessibilityLabel={label}
       isDisabled={!snapshot.ready || (snapshot.busy && !selected) || !active || !focused || (!selected && !available)}
       onPress={() => {
@@ -90,18 +89,16 @@ export function ReminderSettings() {
     </View>
     <Text className="font-sans text-sm text-muted">{t('reminders.sectionExplanation')}</Text>
 
-    {snapshot.ready && snapshot.selections.length === 0 && <Button variant="secondary" className="h-auto min-h-12 py-3"
+    {snapshot.ready && !snapshot.selections.some(selection => !selection.claimed) && <Button variant="secondary" className="h-auto min-h-12 py-3"
       accessibilityLabel={t('reminders.browse')} onPress={() => router.navigate('/destinations')}>
       <Ionicons name="compass-outline" size={22} color={accent} accessible={false} />
       <Button.Label className="shrink">{t('reminders.browse')}</Button.Label>
     </Button>}
     {listFeaturedDestinations().map(destination => {
-      const selected = snapshot.selections.find(selection => matchesReminder(selection, destination));
+      const selected = snapshot.selections.find(selection => !selection.claimed && matchesReminder(selection, destination));
       if (!selected) return null;
       const name = destinationName(destination, locale);
-      const status = selected.claimed
-        ? 'reminders.statusUsed'
-        : reminderDestination(destination.id) ? reminderStatuses[snapshot.status] : 'reminders.statusUnavailable';
+      const status = reminderDestination(destination.id) ? reminderStatuses[snapshot.status] : 'reminders.statusUnavailable';
 
       return <View key={destination.id} className="gap-3 border-t border-outline pt-4">
         <View className="gap-1">

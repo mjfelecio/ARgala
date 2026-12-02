@@ -1,5 +1,4 @@
 {
-  "photoCount": "写真{{count}}枚",
   "photoPosition": "写真{{current}} / {{total}}",
   "previousPhoto": "前の写真",
   "nextPhoto": "次の写真",
@@ -10,5 +9,6 @@
   "arReady": "ARで探索できます",
   "arPreview": "開発用ARプレビュー",
   "arPreviewHint": "開発用のプレビューです。実際の到着確認も必要です。",
-  "launchPreview": "開発用プレビューを開始"
+  "launchPreview": "開発用プレビューを開始",
+  "photoCount_other": "写真{{count}}枚"
 }

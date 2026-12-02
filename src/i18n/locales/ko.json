@@ -42,7 +42,12 @@
     "newAccount": "계정 만들기",
     "invalid": "올바른 이메일과 비밀번호를 입력하세요.",
     "invalidRegistration": "올바른 이메일과 8~128자의 비밀번호를 입력하세요.",
-    "confirm": "이메일에서 계정을 인증한 후 로그인하세요."
+    "confirm": "이메일에서 계정을 인증한 후 로그인하세요.",
+    "title": "로그인",
+    "create": "계정 만들기",
+    "signingOut": "로그아웃 중…",
+    "restoring": "세션 복원 중…",
+    "setup": "인증 설정이 필요합니다."
   },
   "settings": {
     "title": "설정",
@@ -72,7 +77,9 @@
     "undoChanges": "설정 변경 되돌리기",
     "arAudio": "AR 오디오",
     "systemVoice": "시스템 음성",
-    "soundEffects": "효과음"
+    "soundEffects": "효과음",
+    "radiusHelp": "AR 활성화 범위는 {{meters}}m 주변 검색과 별개입니다. {{min}}~{{max}}m 사이의 정수를 입력해 주세요.",
+    "loadFailed": "설정을 불러오지 못했습니다."
   },
   "map": {
     "title": "주변 장소",
@@ -83,19 +90,53 @@
     "selectionUnavailable": "선택한 장소 정보가 메모리에 없습니다. 계속하려면 상세 정보를 불러오세요.",
     "explore": "탐색",
     "start": "위 검색창에서 장소를 검색하거나 검색 아이콘을 눌러 주변 장소를 둘러보세요.",
-    "expand": "더 보기",
-    "collapse": "접기",
+    "expand": "장소 정보 보기",
+    "collapse": "장소 정보 숨기기",
     "results": "장소 {{count}}곳을 찾았습니다. 지도 마커를 눌러 살펴보세요.",
-    "proximityUnavailable": "최신 기기 위치가 없어 현재 거리를 확인할 수 없습니다."
+    "proximityUnavailable": "최신 기기 위치가 없어 현재 거리를 확인할 수 없습니다.",
+    "searching": "주변 장소를 검색하는 중…",
+    "empty": "주변 장소를 찾지 못했습니다.",
+    "limit": "반경 {{meters}}m 이내의 장소를 최대 {{count}}개 표시합니다.",
+    "missingKey": "이 빌드에는 지도가 설정되어 있지 않습니다.",
+    "loading": "지도를 불러오는 중…",
+    "details": "장소 세부정보를 불러오는 중…",
+    "detailsFailed": "장소 세부정보를 불러오지 못했습니다.",
+    "routeLoading": "도보 경로를 불러오는 중…",
+    "routeSummary": "{{meters}}m · 약 {{minutes}}분",
+    "walkingCaution": "도보 경로에 인도가 없을 수 있습니다. 주변 상황과 현장 표지판을 확인해 주세요.",
+    "openGoogle": "Google 지도에서 열기",
+    "linkFailed": "Google 지도를 열지 못했습니다.",
+    "closePlace": "장소 닫기",
+    "activation": "{{active}} · 거리 {{distance}}m · 활성화 반경 {{meters}}m",
+    "active": "활성",
+    "inactive": "비활성",
+    "showCredits": "출처 보기",
+    "hideCredits": "출처 숨기기"
   },
   "location": {
     "timeout": "위치 확인 시간이 초과되었습니다. 위치 서비스를 켜고 야외에서 다시 시도하세요.",
     "unavailable": "위치 정보를 사용할 수 없습니다.",
     "invalidPosition": "기기에서 올바르지 않은 위치 정보를 받았습니다. 다시 시도하세요.",
-    "updatesUnavailable": "실시간 위치 업데이트를 사용할 수 없습니다. 다시 시도하세요."
+    "updatesUnavailable": "실시간 위치 업데이트를 사용할 수 없습니다. 다시 시도하세요.",
+    "loading": "현재 위치를 확인하는 중…",
+    "denied": "주변 장소를 찾으려면 위치 정보 접근을 허용해 주세요.",
+    "disabled": "기기의 위치 서비스를 켜 주세요.",
+    "retry": "위치 다시 확인",
+    "approximate": "위치 정확도는 약 {{meters}}m입니다. 주변 장소와 AR 거리가 정확하지 않을 수 있습니다."
   },
   "camera": {
-    "title": "AR 미리보기"
+    "title": "AR 미리보기",
+    "checking": "카메라 확인 중…",
+    "unavailable": "카메라를 사용할 수 없습니다.",
+    "permission": "AR을 사용하려면 카메라 접근을 허용해 주세요.",
+    "allow": "카메라 허용",
+    "permissionCheckFailed": "카메라 권한을 확인하지 못했습니다.",
+    "permissionRequestFailed": "카메라 접근 권한을 요청하지 못했습니다.",
+    "mountFailed": "카메라를 시작하지 못했습니다.",
+    "retry": "카메라 다시 시도",
+    "ready": "카메라를 사용할 수 있습니다.",
+    "pending": "카메라 준비 중…",
+    "headingUnavailable": "방향을 확인할 수 없습니다."
   },
   "service": {
     "failed": "요청을 완료하지 못했습니다. 다시 시도하세요.",
@@ -132,8 +173,8 @@
     "bearingUnavailable": "—",
     "selected": "선택됨",
     "nearbyCount": "주변 장소 · {{count}}",
-    "expand": "더 보기",
-    "collapse": "간단히 보기",
+    "expand": "주변 장소 보기",
+    "collapse": "주변 장소 숨기기",
     "scanRetry": "검색에 실패했습니다. 스캔을 눌러 다시 시도하세요.",
     "cameraFallback": "카메라를 사용할 수 없습니다. 주변 장소 목록은 이용할 수 있습니다.",
     "tracking": "위치 추적 및 정확도",
@@ -223,7 +264,9 @@
     "drivingCaution": "운전 전에 도로 진입 가능 여부, 표지판과 현재 상황을 확인하세요.",
     "mapsFailed": "Google Maps를 열지 못했습니다. 경로 미리보기는 계속 사용할 수 있습니다. 다시 시도하세요.",
     "drivingLoading": "자동차 경로를 찾는 중…",
-    "drivingUnavailable": "이 목적지까지의 자동차 경로를 찾을 수 없습니다."
+    "drivingUnavailable": "이 목적지까지의 자동차 경로를 찾을 수 없습니다.",
+    "showJourney": "경로 정보 보기",
+    "hideJourney": "경로 정보 숨기기"
   },
   "destinations": {
     "title": "추천 여행지",
@@ -591,7 +634,8 @@
     "helpPositionTitle": "전시를 정면에 배치하기",
     "helpTitle": "둘러보는 방법",
     "dismissHelp": "탐색으로 돌아가기",
-    "readerTitle": "이 장소의 이야기"
+    "readerTitle": "이 장소의 이야기",
+    "available_other": "이용할 수 있는 챕터 {{count}}개"
   },
   "featuredResearch": {
     "title": "AR로 만나는 오르모크",

@@ -4292,3 +4292,55 @@ row's explicit Maps action. The interaction regression covers a tap during
 the sensor display buffer, deferred scroll, highlight expiry, and retired
 actions. All 1,847 tests and the Android export passed. Handset verification
 of this follow-up remains pending.
+
+## Final Android revisions — 2026-12-02
+
+The Galaxy A53 has Preview 1.0.2, Android version code 3. The existing EAS
+development build uses the same package and version code 2. The owner chose
+to retain Preview and its local data.
+
+The hosted journal and destination-manifest validators omitted D10. A linked
+dry run listed only migration `202611190001`. Applied that migration with vault
+updates disabled and verified D10 in both hosted definitions through the
+read-only Management API. The isolated authenticated RPC test submits and reads
+back a D10 bookmark and all stamps, including the separate legacy ACLC stamp.
+Signed-in phone sync remains pending while the device is locked.
+
+The preparation header uses the bundled destination image and clips the blurred
+copy to the title strip. Capture uses an icon-only action where the school
+content policy permits it. Saved-place label edits stay local and keep unexpired
+provider details available under their original deadline. The foreground
+entrance notice remains in the sheet, while the separately consented background
+reminders become inactive after consumption.
+
+Native rendering, physical capture and geofence delivery await handset
+verification on the revised JavaScript. Preview remains installed.
+
+TypeScript, zero-warning lint, the final Vitest run (1,852 tests in 156 files),
+the isolated journal SQL suite and `git diff --check` passed. The Android
+Hermes export passed with the Viro spike flag disabled.
+
+Published the authorized Android Preview OTA for runtime 1.0.2. EAS update
+group `ce197b0d-7fe7-48c7-b3a1-c92b6e8bcdca`, Android update
+`01a235b7-72e6-770c-aa38-20cc7c5dd915`. The upload contains the reviewed
+working-tree changes and uses the Preview EAS environment. ADB listed no
+attached device during publication, so handset activation and signed-in sync
+could not be checked.
+
+### AR toolbar and story order follow-up
+
+AR Details keeps Recenter, Camera and available text-size controls in one row.
+The camera remains visible and disabled until the current native frame permits
+capture. The ACLC and school-only History restrictions continue to apply.
+Story readers open on prose and put all photos after it. Dedicated gallery
+readers still open on their photos. Content offsets and image identity continue
+to restore the current reading page.
+
+TypeScript, lint, Vitest and the Android export passed. Live AR was left for
+the owner to verify. This follow-up has not been published to Preview.
+
+Published the follow-up to Android Preview runtime 1.0.2 as update group
+`cf55749a-3aa9-44ca-bf59-e88477f7d2e3`. On the Galaxy A53, Expo Updates
+reported a completed download for Android update
+`01a235d2-7f69-7f9b-822c-8dfce9c4e31c`. A subsequent cold launch completed
+with no further update pending. The phone was left at Lake Danao AR preparation.
