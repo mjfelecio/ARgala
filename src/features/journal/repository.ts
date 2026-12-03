@@ -1,19 +1,26 @@
 import { z } from 'zod';
 import { beginSync, acceptSyncDocument, syncDocumentSchema, visibleJournal, replaceJournal, type SyncRequest } from './sync-protocol';
-import { bookmarkKey, bookmarkSchema, emptyJournal, journalSchema, mergeJournal, saveBookmark, type Bookmark, type Journal } from './model';
+import { bookmarkKey, bookmarkSchema, emptyJournal, journalSchema, mergeJournal, saveBookmark, stampDestination, type Bookmark, type Journal } from './model';
+import type { FeaturedDestinationId } from '@/features/destinations/catalog';
 import { bookmarkMetadataSchema, cleanBookmarkMetadata, mergeBookmarkMetadata, validBookmarkPin, type BookmarkMetadata, type BookmarkMetadataMap } from './bookmark-metadata';
 export type JournalStorage = { getItem(key:string):Promise<string|null>; setItem(key:string,value:string):Promise<unknown> };
-export type LocalJournal = { journal: Journal; metadata: BookmarkMetadataMap };
+export type LocalJournal = { journal: Journal; metadata: BookmarkMetadataMap; filmingStamps?: Journal['stamps'] };
 const documentSchema=z.union([journalSchema,syncDocumentSchema]);
 const localSchema=z.object({version:z.literal(3),document:documentSchema,metadata:z.record(z.string(),bookmarkMetadataSchema)}).strict();
+const filmingStampsSchema = journalSchema.shape.stamps.refine(stamps => new Set(stamps.map(stamp => stamp.destinationId)).size === stamps.length).nullable();
 type LocalDocument=z.infer<typeof localSchema>;
 const maxBytes=1024*1024;
-const snapshot=(local:LocalDocument):LocalJournal=>({journal:visibleJournal(local.document),metadata:cleanBookmarkMetadata(visibleJournal(local.document),local.metadata)});
+const snapshot=(local:LocalDocument, filmingStamps?: Journal['stamps']):LocalJournal=>({journal:visibleJournal(local.document),metadata:cleanBookmarkMetadata(visibleJournal(local.document),local.metadata),...(filmingStamps && {filmingStamps})});
 /** One queue orders atomic local edits, guest transfer and cloud acknowledgement. */
 export class JournalRepository {
   private queue:Promise<unknown>=Promise.resolve();
   constructor(private storage:JournalStorage) {}
   key(principal:string) { if(!principal) throw new Error('journal.invalidOwner'); return `argala.journal.v1:${encodeURIComponent(principal)}`; }
+  private filmingKey(principal: string) { return `${this.key(principal)}:filming-passport`; }
+  private async readFilmingStamps(principal: string): Promise<Journal['stamps'] | undefined> {
+    const raw = await this.storage.getItem(this.filmingKey(principal));
+    return filmingStampsSchema.parse(JSON.parse(raw ?? 'null')) ?? undefined;
+  }
   private serial<T>(work:()=>Promise<T>):Promise<T> { const result=this.queue.then(work); this.queue=result.catch(()=>{}); return result; }
   private async read(principal:string):Promise<LocalDocument> {
     const raw=await this.storage.getItem(this.key(principal)); if(raw===null) return {version:3,document:emptyJournal(),metadata:{}};
@@ -29,7 +36,9 @@ export class JournalRepository {
   }
   openLocal(principal:string,isCurrent:()=>boolean=()=>true):Promise<LocalJournal> { return this.serial(async()=>{
     const own=await this.read(principal);if(!isCurrent())throw new Error('journal.ownerRetired');
-    const visible=snapshot(own);
+    const filmingStamps = await this.readFilmingStamps(principal).catch(() => undefined);
+    if (!isCurrent()) throw new Error('journal.ownerRetired');
+    const visible=snapshot(own, filmingStamps);
     const prune=async()=>{if(JSON.stringify(own.metadata)!==JSON.stringify(visible.metadata)){if(!isCurrent())throw new Error('journal.ownerRetired');await this.write(principal,{...own,metadata:visible.metadata});}return visible;};
     if(principal==='guest')return prune();
     const guest=await this.read('guest');const guestJournal=visibleJournal(guest.document);
@@ -38,7 +47,7 @@ export class JournalRepository {
     const local:LocalDocument={version:3,document:replaceJournal(own.document,merged,guestJournal.bookmarks.map(reference=>({reference,saved:true}))),metadata:mergeBookmarkMetadata(own.metadata,guest.metadata)};
     // Claim before the durable target write; a claimed transfer stays with its original account.
     if(!isCurrent())throw new Error('journal.ownerRetired');await this.write(principal,local);
-    await this.write('guest',{version:3,document:emptyJournal(),metadata:{}});return snapshot(local);
+    await this.write('guest',{version:3,document:emptyJournal(),metadata:{}});return snapshot(local, filmingStamps);
   }); }
   async open(principal:string,isCurrent:()=>boolean=()=>true):Promise<Journal> { return (await this.openLocal(principal,isCurrent)).journal; }
   changeLocal(principal:string,update:(state:Journal)=>Journal,isCurrent:()=>boolean=()=>true):Promise<LocalJournal> {return this.serial(async()=>{
@@ -47,6 +56,30 @@ export class JournalRepository {
     if(!isCurrent())throw new Error('journal.ownerRetired');await this.write(principal,next);return snapshot(next);
   });}
   async change(principal:string,update:(state:Journal)=>Journal):Promise<Journal> {return (await this.changeLocal(principal,update)).journal;}
+  setFilmingPassport(principal: string, enabled: boolean, isCurrent: () => boolean): Promise<LocalJournal> {
+    return this.serial(async () => {
+      const local = await this.read(principal);
+      const filmingStamps = enabled ? [] : undefined;
+      if (!isCurrent()) throw new Error('journal.ownerRetired');
+      await this.storage.setItem(this.filmingKey(principal), JSON.stringify(filmingStamps ?? null));
+      return snapshot(local, filmingStamps);
+    });
+  }
+  awardStamp(principal: string, id: FeaturedDestinationId, visitedAt: number, isCurrent: () => boolean): Promise<LocalJournal> {
+    return this.serial(async () => {
+      const local = await this.read(principal);
+      const filmingStamps = await this.readFilmingStamps(principal);
+      if (!isCurrent()) throw new Error('journal.ownerRetired');
+      if (filmingStamps) {
+        const stamped = stampDestination({ ...emptyJournal(), stamps: filmingStamps }, id, visitedAt, 'verified').stamps;
+        await this.storage.setItem(this.filmingKey(principal), JSON.stringify(stamped));
+        return snapshot(local, stamped);
+      }
+      const next = { ...local, document: replaceJournal(local.document, stampDestination(visibleJournal(local.document), id, visitedAt, 'verified')) };
+      await this.write(principal, next);
+      return snapshot(next);
+    });
+  }
   editMetadata(principal:string,reference:Bookmark,metadata:BookmarkMetadata,isCurrent:()=>boolean):Promise<LocalJournal> {
     return this.serial(async()=>{
       const local = await this.read(principal);

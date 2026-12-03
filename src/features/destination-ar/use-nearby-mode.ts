@@ -72,9 +72,8 @@ export function useNearbyMode(running: boolean, requestAllowed: boolean, languag
     return () => clearTimeout(timer);
   }, [candidate, getPosition]);
   const position = useSyncExternalStore(subscribePosition, getPosition, getPosition);
-  const fix = position ? sample : null;
   const result = state.result?.language === language && scan.remaining(state.result) > 0 ? state.result : null;
-  const cards = useMemo(() => result && position ? layoutNearbyCards(result.places, position) : [], [result, position]);
+  const cards = useMemo(() => result ? layoutNearbyCards(result.places, result.origin) : [], [result]);
   const search = useCallback(() => {
     if (latest.current !== scope || !scope.running) return;
     const current = evidence.current;
@@ -85,7 +84,7 @@ export function useNearbyMode(running: boolean, requestAllowed: boolean, languag
 
   const isResultCurrent = (value: NonNullable<typeof result>) =>
     scan.getSnapshot().result === value && scan.remaining(value) > 0;
-  return { location, position, fix, state, result, cards, search, isResultCurrent };
+  return { location, position, state, result, cards, search, isResultCurrent };
 }
 
 export type NearbyMode = ReturnType<typeof useNearbyMode>;

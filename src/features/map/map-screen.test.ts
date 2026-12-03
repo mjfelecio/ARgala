@@ -16,6 +16,8 @@ import MapScreen from './map-screen';
 import { MapRecenter } from './map-recenter';
 import { claimRoutePreviewIntent } from '@/features/directions/route-preview-intent';
 import { destinationIds, getDestination } from '@/features/destinations/catalog';
+import { geofenceProximity, getBundledArGeofence } from '@/features/destinations/ar-geofences';
+import { mapPolygons } from './featured-boundary-overlay';
 
 it('shows the supplied featured summary without initiating paid discovery', async () => {
   controls.params = { featuredDestinationId: 'D01' };
@@ -23,6 +25,73 @@ it('shows the supplied featured summary without initiating paid discovery', asyn
   expect(JSON.stringify(tree!.toJSON())).toContain(getDestination('D01')!.copy!.en!.overview!.value);
   expect(placesService.nearby).not.toHaveBeenCalled();
   expect(placesService.details).not.toHaveBeenCalled();
+});
+
+it('shows all approved boundaries and entrance markers only when enabled, including for guests without GPS', async () => {
+  controls.signedIn = false;
+  controls.hasLocation = false;
+  await act(async () => { tree = create(renderMap()); });
+  const map = () => tree!.root.findByType('map');
+  const polygons = () => map().findAllByType('polygon' as React.ElementType);
+  const entrances = () => map().findAllByType('marker').filter(marker => marker.props.identifier.startsWith('debug-entrance:'));
+  expect(polygons()).toHaveLength(0);
+  expect(entrances()).toHaveLength(0);
+  await act(async () => map().props.onMapReady());
+  const featuredPin = map().findAllByType('featured-marker' as React.ElementType).find(pin => pin.props.identifier === 'featured:D01')!;
+  await act(async () => featuredPin.props.onPress());
+  const mapBeforeToggle = map();
+  const initialRegion = map().props.initialRegion;
+  controls.animate.mockClear();
+  controls.animateCamera.mockClear();
+  controls.fit.mockClear();
+  controls.showFeaturedBoundaries = true;
+  await act(async () => tree!.update(renderMap()));
+  expect(map()).toBe(mapBeforeToggle);
+  expect(map().findAllByType('featured-marker' as React.ElementType)).toHaveLength(destinationIds.length);
+  expect(map().findAllByType('featured-marker' as React.ElementType)).not.toContain(featuredPin);
+  const expectedPolygons = destinationIds.flatMap(id => mapPolygons(getBundledArGeofence(id)!.geometry));
+  expect(polygons().map(({ props }) => ({ coordinates: props.coordinates, holes: props.holes }))).toEqual(expectedPolygons);
+  expect(polygons().every(({ props }) => props.tappable === false && props.geodesic === false)).toBe(true);
+  expect(entrances().map(({ props }) => props.identifier)).toEqual(destinationIds.map(id => `debug-entrance:${id}`));
+  for (const [index, id] of destinationIds.entries()) {
+    const entrance = entrances()[index];
+    const { props } = entrance;
+    expect(props.coordinate).toEqual(getDestination(id)!.routeEntrance);
+    expect(props.anchor).toEqual({ x: 0.5, y: 0 });
+    expect(props.zIndex).toBeLessThan(0);
+    expect(props.onPress).toBeUndefined();
+    const callout = entrance.findByType('callout' as React.ElementType);
+    expect(callout.props).toMatchObject({ tooltip: true, accessibilityLabel: `${props.title}\n${props.description}` });
+    expect(callout.findAllByType('text').map(({ props }) => props.children)).toContain(props.description);
+  }
+  const kasudsuranEntrance = entrances().find(({ props }) => props.identifier === 'debug-entrance:D02')!;
+  expect(geofenceProximity(getBundledArGeofence('D02')!, kasudsuranEntrance.props.coordinate).contained).toBe(false);
+  expect(entrances().at(-1)!.props.description).toBe(translations.t('map.approximateFeaturedEntrance'));
+  controls.showFeaturedBoundaries = false;
+  await act(async () => tree!.update(renderMap()));
+  expect(polygons()).toHaveLength(0);
+  expect(entrances()).toHaveLength(0);
+  expect(map()).toBe(mapBeforeToggle);
+  expect(map().findAllByType('featured-marker' as React.ElementType)).toHaveLength(destinationIds.length);
+  expect(map().props.initialRegion).toEqual(initialRegion);
+  expect(controls.animate).not.toHaveBeenCalled();
+  expect(controls.animateCamera).not.toHaveBeenCalled();
+  expect(controls.fit).not.toHaveBeenCalled();
+  expect(JSON.stringify(tree!.toJSON())).toContain(getDestination('D01')!.copy!.en!.overview!.value);
+  expect(placesService.nearby).not.toHaveBeenCalled();
+  expect(placesService.details).not.toHaveBeenCalled();
+  expect(placesService.search).not.toHaveBeenCalled();
+});
+
+it('projects GeoJSON longitude and latitude and retains holes in each polygon part', () => {
+  const first = [[120, 11], [121, 11], [121, 12], [120, 11]] as const;
+  const hole = [[120.5, 11.2], [120.8, 11.2], [120.8, 11.4], [120.5, 11.2]] as const;
+  const second = [[123, 14], [124, 14], [124, 15], [123, 14]] as const;
+  const toLatLng = ([longitude, latitude]: readonly [number, number]) => ({ latitude, longitude });
+  expect(mapPolygons({ type: 'MultiPolygon', coordinates: [[first, hole], [second]] })).toEqual([
+    { coordinates: first.map(toLatLng), holes: [hole.map(toLatLng)] },
+    { coordinates: second.map(toLatLng), holes: [] },
+  ]);
 });
 
 it('opens Saved Places from the map pill without location or provider work', async () => {
@@ -34,10 +103,35 @@ it('opens Saved Places from the map pill without location or provider work', asy
  expect(placesService.details).not.toHaveBeenCalled();
  expect(placesService.search).not.toHaveBeenCalled();
 });
+it.each(['en', 'ja', 'ko'] as const)('labels Guest restrictions and keeps local and external actions available in %s', async language => {
+ controls.signedIn = false; controls.language = language;
+ await translations.changeLanguage(language);
+ await act(async () => { tree = create(renderMap()); });
+ await act(async () => tree!.root.findByType('map').props.onMapReady());
+ const guestNote = translations.getResource(language, 'translation', 'journal.guestNote');
+ expect(guestNote).toBeTruthy();
+ expect(JSON.stringify(tree!.toJSON())).toContain(guestNote);
+ await press('service.signInSearch');
+ await act(async () => tree!.root.findByType('map').props.onPoiClick({
+   nativeEvent: { placeId: 'guest-pin', name: 'Local map label', coordinate: controls.position },
+ }));
+ await press('service.signInDetails');
+ await press('service.signInDirections');
+ await press('map.openGoogle');
+ await press('journal.savedTitle');
+ expect(vi.mocked(router.push).mock.calls).toEqual([['/sign-in'], ['/sign-in'], ['/sign-in']]);
+ expect(nativeUi.openURL).toHaveBeenCalledOnce();
+ expect(router.navigate).toHaveBeenCalledWith('/saved-places');
+ expect(placesService.nearby).not.toHaveBeenCalled();
+ expect(placesService.details).not.toHaveBeenCalled();
+ expect(placesService.search).not.toHaveBeenCalled();
+ expect(routeService.walking).not.toHaveBeenCalled();
+});
 
 const controls = vi.hoisted(() => ({
-  fit: vi.fn(), animate: vi.fn(), active: true, focused: true,
+  fit: vi.fn(), animate: vi.fn(), animateCamera: vi.fn(), active: true, focused: true, signedIn: true,
   language: 'en' as 'en' | 'ko' | 'ja',
+  showFeaturedBoundaries: false,
   position: { latitude: 38.5, longitude: -120.2 },
   params: {} as { placeId?: string; featuredDestinationId?: string },
   hasLocation: true, locationStatus: 'ready', accuracy: 8, watcherSample: null as { position: { latitude: number; longitude: number }; accuracy: number; timestamp: number } | null,
@@ -47,12 +141,13 @@ vi.mock('expo-router', () => ({ router: { navigate: vi.fn(), push: vi.fn(), setP
 vi.mock('react-native-maps', async () => {
   const { createElement, forwardRef, useImperativeHandle } = await import('react');
   const MapView = forwardRef((props: Record<string, unknown>, ref) => {
-    useImperativeHandle(ref, () => ({ fitToCoordinates: controls.fit, animateToRegion: controls.animate }));
+    useImperativeHandle(ref, () => ({ fitToCoordinates: controls.fit, animateToRegion: controls.animate, animateCamera: controls.animateCamera }));
     return createElement('map', props);
   });
-  return { default: MapView, Circle: 'circle', Marker: (props: Record<string, unknown>) => createElement(String(props.identifier ?? '').startsWith('featured:') ? 'featured-marker' : 'marker', props), Callout: 'callout', Polyline: 'polyline', PROVIDER_GOOGLE: 'google' };
+  return { default: MapView, Circle: 'circle', Marker: (props: Record<string, unknown>) => createElement(String(props.identifier ?? '').startsWith('featured:') ? 'featured-marker' : 'marker', props), Callout: 'callout', Polygon: 'polygon', Polyline: 'polyline', PROVIDER_GOOGLE: 'google' };
 });
-vi.mock('@/features/settings/provider', () => ({ useSettings: () => ({ activationRadiusMeters: 100, language: controls.language }) }));
+vi.mock('@/features/auth/provider', () => ({ useAuth: () => ({ session: controls.signedIn ? { user: { id: 'test-account' } } : null }) }));
+vi.mock('@/features/settings/provider', () => ({ useSettings: () => ({ activationRadiusMeters: 100, language: controls.language, showFeaturedBoundaries: controls.showFeaturedBoundaries }) }));
 vi.mock('@/features/location/use-device-location', () => ({ useDeviceLocation: () => ({ watcherStatus: 'ready', watcherSample: controls.watcherSample, position: controls.hasLocation ? controls.position : null, accuracy: controls.accuracy, status: controls.locationStatus, retry: vi.fn() }) }));
 vi.mock('@/lib/use-app-active', () => ({ useAppActive: () => controls.active }));
 vi.mock('@/features/places/service', () => ({ placesService: { search: vi.fn(), nearby: vi.fn(), details: vi.fn() } }));
@@ -104,8 +199,8 @@ beforeEach(async () => {
   nativeUi.openURL.mockReset().mockResolvedValue(undefined);
   vi.mocked(router.push).mockClear();
   vi.mocked(router.navigate).mockClear();
-  controls.params = {}; controls.fit.mockReset(); controls.animate.mockReset(); controls.active = true; controls.focused = true;
-  controls.language = 'en';
+  controls.params = {}; controls.fit.mockReset(); controls.animate.mockReset(); controls.animateCamera.mockReset(); controls.active = true; controls.focused = true;
+  controls.language = 'en'; controls.signedIn = true; controls.showFeaturedBoundaries = false;
   translations = createInstance();
   await translations.use(initReactI18next).init({ ...localizationOptions, lng: 'en', react: { useSuspense: false } });
   controls.position = { latitude: 38.5, longitude: -120.2 };
@@ -260,7 +355,7 @@ it('does not retry a failed nearby request on refocus and allows an explicit Sea
 });
 it.each([
   { stage: 'nearby', code: 'RATE_LIMITED', language: 'ko', message: '요청이 너무 많습니다. 1분 후에 다시 시도하세요.' },
-  { stage: 'details', code: 'UPSTREAM_ERROR', language: 'ja', message: 'サービスを利用できません。接続を確認して再試行してください。' },
+  { stage: 'details', code: 'UPSTREAM_ERROR', language: 'ja', message: 'サービスを一時的に利用できません。時間をおいて再試行してください。' },
   { stage: 'nearby', code: 'FUTURE_ERROR', language: 'ja', message: 'リクエストを完了できませんでした。再試行してください。' },
   { stage: 'details', code: 'toString', language: 'ko', message: '요청을 완료하지 못했습니다. 다시 시도하세요.' },
 ] as const)('translates $stage failures in $language ($code) without displaying provider text', async ({ stage, code, language, message }) => {
@@ -633,9 +728,34 @@ it('resolves the legacy ACLC Explore link to permanent D10 and retains the map o
 it('retains the requested featured center until the current native map becomes ready', async () => {
   controls.params = { featuredDestinationId: 'pilot-aclc' } as typeof controls.params;
   await act(async () => { tree = create(renderMap()); });
-  expect(controls.animate).not.toHaveBeenCalled();
+  expect(controls.animateCamera).not.toHaveBeenCalled();
   await act(async () => tree!.root.findByType('map').props.onMapReady());
-  expect(controls.animate).toHaveBeenCalledWith(expect.objectContaining({ latitude: 11.022973, longitude: 124.6054992 }), 400);
+  expect(controls.animateCamera).toHaveBeenCalledExactlyOnceWith({ center: { latitude: 11.022973, longitude: 124.6054992 }, zoom: 17 }, { duration: 400 });
+});
+it('centers on details handoff and featured pin selection on the retained Explore map', async () => {
+  await act(async () => { tree = create(renderMap()); });
+  const map = tree!.root.findByType('map');
+  await act(async () => map.props.onMapReady());
+  controls.focused = false;
+  await act(async () => tree!.update(renderMap()));
+  controls.params = { featuredDestinationId: 'D03' };
+  await act(async () => tree!.update(renderMap()));
+  expect(controls.animateCamera).not.toHaveBeenCalled();
+  controls.focused = true;
+  await act(async () => tree!.update(renderMap()));
+  expect(controls.animateCamera).toHaveBeenCalledExactlyOnceWith({ center: getDestination('D03')!.center, zoom: 17 }, { duration: 400 });
+  // Android can emit readiness again when the retained map comes back on screen.
+  await act(async () => map.props.onMapReady());
+  expect(controls.animateCamera).toHaveBeenCalledTimes(2);
+  expect(controls.animateCamera).toHaveBeenLastCalledWith({ center: getDestination('D03')!.center, zoom: 17 }, { duration: 400 });
+  await act(async () => map.props.onRegionChangeComplete({ ...controls.position, latitudeDelta: 0.02, longitudeDelta: 0.02 }, { isGesture: true }));
+  await act(async () => map.props.onMapReady());
+  expect(controls.animateCamera).toHaveBeenCalledTimes(2);
+  const marker = map.findAllByType('featured-marker' as React.ElementType).find(node => node.props.identifier === 'featured:D05')!;
+  await act(async () => marker.props.onPress());
+  expect(controls.animateCamera).toHaveBeenLastCalledWith({ center: getDestination('D05')!.center, zoom: 17 }, { duration: 400 });
+  expect(tree!.root.findByType('map')).toBe(map);
+  expect(placesService.details).not.toHaveBeenCalled();
 });
 it('allows a known featured selection after an initial GPS-denied screen', async () => {
   controls.hasLocation = false;

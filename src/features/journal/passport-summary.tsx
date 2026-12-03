@@ -12,7 +12,8 @@ export function PassportSummary() {
   const journal = useJournal();
   const seafoam = useCSSVariable('--color-seafoam') as string;
   if (!journal) return null;
-  const count = journal.state.stamps.filter(stamp => destinationIds.some(id => id === stamp.destinationId)).length;
+  const stamps = journal.filmingStamps ?? journal.state.stamps;
+  const count = stamps.filter(stamp => destinationIds.some(id => id === stamp.destinationId)).length;
   return <View className="gap-3">
     <View className="gap-3 rounded-card bg-brand-strong p-5">
       <View className="flex-row items-center gap-3">
@@ -27,10 +28,10 @@ export function PassportSummary() {
           <Text className="font-sans text-sm text-white">{t('journal.passportVisited')}</Text>
         </View>
         <View accessibilityRole="progressbar" accessibilityLabel={t('journal.passportTitle')} accessibilityValue={{ min: 0, max: destinationIds.length, now: count }} className="flex-row gap-1">
-          {destinationIds.map(id => <View key={id} className={`h-2 flex-1 rounded-pill ${journal.state.stamps.some(stamp => stamp.destinationId === id) ? 'bg-seafoam' : 'bg-white/25'}`} />)}
+          {destinationIds.map(id => <View key={id} className={`h-2 flex-1 rounded-pill ${stamps.some(stamp => stamp.destinationId === id) ? 'bg-seafoam' : 'bg-white/25'}`} />)}
         </View>
-        {!journal.state.stamps.length && <Text className="font-sans text-sm text-white">{t('journal.passportEmpty')}</Text>}
-        {journal.state.stamps.map(stamp => <Text key={stamp.destinationId} className="font-sans text-sm text-white">{stamp.destinationId === 'pilot-aclc' ? t('journal.pilotVisited') : destinationName(getDestination(stamp.destinationId)!)}</Text>)}
+        {!stamps.length && <Text className="font-sans text-sm text-white">{t('journal.passportEmpty')}</Text>}
+        {stamps.map(stamp => <Text key={stamp.destinationId} className="font-sans text-sm text-white">{stamp.destinationId === 'pilot-aclc' ? t('journal.pilotVisited') : destinationName(getDestination(stamp.destinationId)!)}</Text>)}
       </>}
       <JournalSyncStatusView dark />
     </View>

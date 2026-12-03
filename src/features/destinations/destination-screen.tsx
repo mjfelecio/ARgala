@@ -1,4 +1,5 @@
 import { useJournal } from '@/features/journal/context';
+import { useAuth } from '@/features/auth/provider';
 import { featuredBookmarkAliases } from '@/features/journal/bookmark-aliases';
 import { displayGooglePlaceId } from './google-place-associations';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -8,7 +9,7 @@ import { approvedArContent } from './ar-content';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { withUniwind } from 'uniwind';
 import { useTranslation } from 'react-i18next';
@@ -31,6 +32,8 @@ import { googleMapsPlaceUrl } from '@/features/places/maps-url';
 const StyledSafeAreaView = withUniwind(SafeAreaView);
 export default function DestinationScreen() {
   const { destinationId } = useLocalSearchParams();
+  const { session } = useAuth();
+  const { width, fontScale } = useWindowDimensions();
   const { t } = useTranslation();
   const { language } = useSettings();
   const [accent, onAccent] = useThemeColor(['accent', 'accent-foreground']);
@@ -45,11 +48,14 @@ export default function DestinationScreen() {
   const storyDestination = lookupContent(catalogId);
   useEffect(() => { if (focused) navigating.current = false; }, [focused, destination?.id]);
   const routePlace = destination ? destinationToRoutePlace(destination, language) : null;
+  const stackGuestActions = !session && width < 320 * Math.max(1, fontScale);
+  const directionsLabel = t(session ? 'placeDetails.directions' : 'service.signInDirections');
   const mappedDestination = destination?.center && destination.centerApprovalReference ? destination : null;
   const summary = destination?.copy?.[language]?.overview ?? destination?.copy?.en?.overview;
   function directions() {
     if (!routePlace || !active || !focused || navigating.current) return;
     navigating.current = true;
+    if (!session) { router.push('/sign-in'); return; }
     const token = createRoutePreviewIntent(client, routePlace, undefined, 'details', language, destination?.id);
     router.push({ pathname: '/directions', params: { token } });
   }
@@ -80,9 +86,14 @@ export default function DestinationScreen() {
             <Ionicons name="map-outline" size={22} color={accent} accessible={false} />
             <Button.Label className="shrink">{t('destinationCleanup.viewOnExplore')}</Button.Label>
           </Button>}
-          <View className="flex-row flex-wrap gap-3">
-            <Button variant="secondary" className="min-w-40 flex-1" isDisabled={!routePlace || !active || !focused} accessibilityLabel={t('placeDetails.directions')} onPress={directions}><Ionicons name="navigate-outline" size={22} color={accent} accessible={false} /><Button.Label>{t('placeDetails.directions')}</Button.Label></Button>
-            <SavePlaceAction reference={{ kind: 'featured', id: destination.id }} aliases={featuredBookmarkAliases(destination.id, journal?.state.bookmarks ?? [])} className="min-w-32 flex-1" />
+          <View className={stackGuestActions ? 'gap-3' : 'flex-row flex-wrap gap-3'}>
+            <Button variant="secondary" className={`h-auto min-h-12 py-3 ${stackGuestActions ? 'w-full' : 'min-w-40 flex-1'}`}
+              isDisabled={!routePlace || !active || !focused} accessibilityLabel={directionsLabel} onPress={directions}>
+              <Ionicons name="navigate-outline" size={22} color={accent} accessible={false} />
+              <Button.Label className="shrink text-center">{session ? directionsLabel : t('auth.signIn')}</Button.Label>
+            </Button>
+            <SavePlaceAction reference={{ kind: 'featured', id: destination.id }} aliases={featuredBookmarkAliases(destination.id, journal?.state.bookmarks ?? [])}
+              className={stackGuestActions ? 'h-auto min-h-12 w-full py-3' : 'min-w-32 flex-1'} />
           </View>
           {!routePlace && <Text className="font-sans text-sm text-muted">{t('destinations.entranceMissing')}</Text>}
           <JournalFeedback />

@@ -6,6 +6,7 @@ import { createInstance, type i18n } from 'i18next';
 import { I18nextProvider, initReactI18next } from 'react-i18next';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { router } from 'expo-router';
+import { useDeviceLocation } from '@/features/location/use-device-location';
 import { EdgeRequestError } from '@/lib/edge-error';
 import { queryClient } from '@/lib/query';
 import { localizationOptions } from '@/i18n/options';
@@ -17,11 +18,12 @@ import MapScreen from '@/features/map/map-screen';
 import { placeSelectionOptions, setPlaceSelection } from '@/features/places/selection';
 import { routeSheetGeometry } from '@/features/map/sheet-geometry';
 
-const controls = vi.hoisted(() => ({ token: undefined as unknown, home: false, mapParams: {} as { placeId?: string; featuredDestinationId?: string }, active: true, focused: true, mapsConfigured: true, language: 'en' as 'en' | 'ko' | 'ja', fit: vi.fn(), animate: vi.fn(), retry: vi.fn(), canBack: true,
+const controls = vi.hoisted(() => ({ token: undefined as unknown, home: false, mapParams: {} as { placeId?: string; featuredDestinationId?: string }, active: true, focused: true, mapsConfigured: true, signedIn: true, language: 'en' as 'en' | 'ko' | 'ja', fit: vi.fn(), animate: vi.fn(), retry: vi.fn(), canBack: true,
   location: { watcherSample: null as { position: { latitude: number; longitude: number }; accuracy: number; timestamp: number } | null, status: 'ready', watcherStatus: 'ready', errorCode: null as string | null, position: { latitude: 38.5, longitude: -120.2 } as { latitude: number; longitude: number } | null, positionTimestamp: Date.now(), watcherTimestamp: Date.now(), accuracy: 8, canAskAgain: true } }));
 vi.mock('expo-router', () => ({ useLocalSearchParams: () => controls.home ? controls.mapParams : { token: controls.token }, useIsFocused: () => controls.focused,
   router: { back: vi.fn(), canGoBack: () => controls.canBack, push: vi.fn(), navigate: vi.fn(), dismissTo: vi.fn(), setParams: vi.fn() } }));
 vi.mock('expo-constants', () => ({ default: { get expoConfig() { return { extra: { mapsConfigured: controls.mapsConfigured } }; } } }));
+vi.mock('@/features/auth/provider', () => ({ useAuth: () => ({ session: controls.signedIn ? { user: { id: 'test-account' } } : null }) }));
 vi.mock('@/features/settings/provider', () => ({ useSettings: () => ({ language: controls.language, activationRadiusMeters: 100 }) }));
 vi.mock('@/features/location/use-device-location', () => ({ useDeviceLocation: vi.fn(() => ({ ...controls.location, sampleReceivedAt: Date.now(), retry: controls.retry })) }));
 vi.mock('@/lib/use-app-active', () => ({ useAppActive: () => controls.active }));
@@ -58,7 +60,7 @@ async function layout() { await act(async () => {
 async function expand() { if (button('directions.showJourney')) await press('directions.showJourney'); }
 beforeEach(async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true, __DEV__: false }); vi.clearAllMocks(); vi.spyOn(Date, 'now').mockReturnValue(1800000000000);
-  Object.assign(controls, { token: undefined, home: false, mapParams: {}, active: true, focused: true, mapsConfigured: true, language: 'en', canBack: true });
+  Object.assign(controls, { token: undefined, home: false, mapParams: {}, active: true, focused: true, mapsConfigured: true, signedIn: true, language: 'en', canBack: true });
   Object.assign(controls.location, { watcherSample: null, status: 'ready', watcherStatus: 'ready', errorCode: null, position: origin, positionTimestamp: Date.now(), watcherTimestamp: Date.now(), accuracy: 8 });
   vi.mocked(routeService.walking).mockReset().mockResolvedValue(route); nativeUi.openURL.mockReset().mockResolvedValue(undefined);
   client = new QueryClient({ defaultOptions: queryClient.getDefaultOptions() }); notifyManager.setScheduler(cb => cb());
@@ -68,6 +70,16 @@ beforeEach(async () => {
 afterEach(async () => { await act(async () => tree?.unmount()); tree = undefined; nativeUi.fontScale=1; client.clear(); notifyManager.setScheduler(cb => setTimeout(cb, 0)); vi.restoreAllMocks(); });
 it.each([undefined, '', 'unknown', ['bad']])('never requests a route from bare or invalid entry %j', async token => {
   controls.token = token; await mount(); expect(routeService.walking).not.toHaveBeenCalled(); expect(output()).toContain(translations.t('directions.unavailable')); expect(tree!.root.findAllByType('polyline')).toHaveLength(0);
+});
+it('keeps a Guest route intent unclaimed and starts no route sensors or requests', async () => {
+  controls.signedIn = false;
+  handoff(false);
+  await mount();
+  expect(output()).toContain(translations.t('service.signInDirections'));
+  expect(useDeviceLocation).not.toHaveBeenCalled();
+  expect(routeService.walking).not.toHaveBeenCalled();
+  expect(routeService.preview).not.toHaveBeenCalled();
+  expect(claimRoutePreviewIntent(client, controls.token)?.place).toEqual(place);
 });
 it.each(['focused', 'active'] as const)('disables native route-map location while %s ownership is absent', async lifecycle => {
   handoff(); await mount();
@@ -952,7 +964,6 @@ it('simulates featured arrival after a failed preview without enabling GPS or a 
  try {
   await act(async () => { tree = create(<AdmissionContext.Provider value={store}>{render()}</AdmissionContext.Provider>); });
   expect(button('arrival.simulate')).toBeDefined(); expect(routeService.walking).toHaveBeenCalledOnce();
-  const { useDeviceLocation } = await import('@/features/location/use-device-location');
   expect(vi.mocked(useDeviceLocation).mock.calls.at(-1)?.[0]?.enabled).toBe(false);
   expect(store.getSnapshot()?.eligible).toBe(false);
   await press('arrival.simulate'); await act(async () => { await vi.dynamicImportSettled(); });

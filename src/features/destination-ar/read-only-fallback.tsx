@@ -6,6 +6,7 @@ import { useSettings } from '@/features/settings/provider';
 import { destinationName, localizedContent, type DestinationMedia } from '@/features/destinations/catalog';
 import { approvedArContent } from '@/features/destinations/ar-content';
 import type { PreparedArEntry } from './admission-store';
+import { formatImageSource } from './image-source';
 
 /** Mounted only by the native preflight's definite UNSUPPORTED branch. No camera or live-AR exemption. */
 export function ReadOnlyFallback({ entry, eligible, running, onEstablished, onExit, guidance, feedback }: {
@@ -70,6 +71,6 @@ function ReaderImage({ media, language }: { media: DestinationMedia; language: '
       className="h-48 w-full" resizeMode="contain" onError={() => setFailed(true)} />}
     {caption && <Text className="font-sans text-base text-foreground">{caption.value}</Text>}
     {(alt?.englishFallback || caption?.englishFallback) && <Text className="font-sans text-xs text-muted">{t('destinations.englishFallback')}</Text>}
-    <Text className="font-sans text-sm text-muted">{t('destinationRing.imageCredit', { credit: media.credit })}</Text>
+    <Text className="font-sans text-sm text-muted">{formatImageSource(t, media.credit)}</Text>
   </View>;
 }

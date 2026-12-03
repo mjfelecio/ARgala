@@ -15,8 +15,9 @@ import { claimMapSelectionIntent } from '@/features/places/map-selection-intent'
 import { placeSelectionOptions } from '@/features/places/selection';
 import { destinationSchema, type Destination } from './catalog';
 import { NearbyEstablishments } from './nearby-establishments';
-const controls = vi.hoisted(() => ({ language: 'en' as 'en' | 'ko' | 'ja', focused: true, active: true }));
-vi.mock('expo-router', () => ({ useIsFocused: () => controls.focused, router: { navigate: vi.fn() } }));
+const controls = vi.hoisted(() => ({ language: 'en' as 'en' | 'ko' | 'ja', focused: true, active: true, signedIn: true }));
+vi.mock('expo-router', () => ({ useIsFocused: () => controls.focused, router: { navigate: vi.fn(), push: vi.fn() } }));
+vi.mock('@/features/auth/provider', () => ({ useAuth: () => ({ session: controls.signedIn ? { user: { id: 'test-account' } } : null }) }));
 vi.mock('@/features/settings/provider', () => ({ useSettings: () => ({ language: controls.language }) }));
 vi.mock('@/lib/use-app-active', () => ({ useAppActive: () => controls.active }));
 vi.mock('@/features/places/service', () => ({ placesService: { nearby: vi.fn(), details: vi.fn() } }));
@@ -30,7 +31,7 @@ const output = () => JSON.stringify(tree!.toJSON());
 function button(key = 'destinations.exploreNearby') { return tree!.root.findAllByType('button').find(b => b.props.accessibilityLabel === translations.t(key)); }
 async function search() { await act(async () => button()!.props.onPress()); }
 beforeEach(async () => {
- Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true, __DEV__: false }); Object.assign(controls, { language: 'en', active: true, focused: true });
+ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true, __DEV__: false }); Object.assign(controls, { language: 'en', active: true, focused: true, signedIn: true });
  vi.clearAllMocks(); vi.mocked(placesService.nearby).mockReset().mockResolvedValue([place(499), place(500), place(500.1), place(501)]);
  nativeUi.openURL.mockReset().mockResolvedValue(undefined); notifyManager.setScheduler(cb => cb());
  client = new QueryClient({ defaultOptions: queryClient.getDefaultOptions() });
@@ -38,6 +39,12 @@ beforeEach(async () => {
  const original = console.error; vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => { if (!String(args[0]).startsWith('react-test-renderer is deprecated')) original(...args); });
 });
 afterEach(async () => { await act(async () => tree?.unmount()); tree = undefined; client.clear(); notifyManager.setScheduler(cb => setTimeout(cb, 0)); focusManager.setFocused(undefined); onlineManager.setOnline(true); vi.restoreAllMocks(); });
+it('offers sign-in for Guest Nearby without spending a request', async () => {
+ controls.signedIn = false; await mount();
+ await act(async () => button('service.signInNearby')!.props.onPress());
+ expect(router.push).toHaveBeenCalledExactlyOnceWith('/sign-in');
+ expect(placesService.nearby).not.toHaveBeenCalled();
+});
 it('has no request on entry, then explicitly searches the destination center and filters before rounding', async () => {
  await mount(); expect(placesService.nearby).not.toHaveBeenCalled(); expect(output()).toContain(translations.t('destinations.nearbyUnsearched'));
  await search(); expect(placesService.nearby).toHaveBeenCalledExactlyOnceWith({ center: destination.center, radiusMeters: 500, language: 'en' });

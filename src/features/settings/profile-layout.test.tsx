@@ -10,7 +10,7 @@ import { ProfileSettingsContent } from './profile-settings-content';
 import { router } from 'expo-router';
 
 vi.mock('expo-router', () => ({ useIsFocused: () => true, router: { push: vi.fn(), back: vi.fn(), canGoBack: () => true, navigate: vi.fn() } }));
-vi.mock('@/features/settings/provider', () => ({ useSettings: () => ({ language: 'en', activationRadiusMeters: 100, storageError: null, save: vi.fn() }) }));
+vi.mock('@/features/settings/provider', () => ({ useSettings: () => ({ language: 'en', activationRadiusMeters: 100, showFeaturedBoundaries: false, storageError: null, save: vi.fn() }) }));
 vi.mock('@/features/auth/provider', () => ({ useAuth: () => ({ session: null }) }));
 vi.mock('@/features/auth/sign-out-action', () => ({ SignOutAction: () => null }));
 vi.mock('@/features/arrival-reminders/provider', () => ({ useArrivalReminders: () => null }));
@@ -55,6 +55,10 @@ it.each(['tab', 'stack'] as const)('keeps growing guest content and settings in 
       expect(scroll.findAllByType('button').some(node => node.props.accessibilityLabel === translations.t(key)), key).toBe(true);
     }
     expect(scroll.findAllByType('text').some(node => node.props.children === translations.t('journal.guestNote'))).toBe(true);
+    expect(scroll.findAllByType('text').some(node => node.props.children === translations.t('settings.debug'))).toBe(true);
+    const debugSwitch = scroll.findAllByType('button').find(node => node.props.role === 'switch' &&
+      node.props.accessibilityLabel === translations.t('settings.showFeaturedBoundaries'));
+    expect(debugSwitch?.props.accessibilityState.checked).toBe(false);
     expect(scroll.findAllByType('text').some(node => node.props.children === translations.t('settings.profileTitle'))).toBe(false);
     expect(scroll.props.keyboardShouldPersistTaps).toBe('handled');
     expect(tree!.root.findAllByType('safe-area' as React.ElementType).at(-1)!.props.edges).toEqual(entry === 'tab' ? ['top', 'left', 'right'] : ['top', 'bottom', 'left', 'right']);

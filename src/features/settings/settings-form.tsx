@@ -10,11 +10,13 @@ import { LanguageControl } from './language-control';
 import { RadiusControl } from './radius-control';
 import { useSettingsDraft } from './use-settings-draft';
 import { ReminderSettings } from '@/features/arrival-reminders/components';
+import { PassportFilmingActions } from '@/features/journal/passport-filming-actions';
 import { useCallback, useRef, useState, type PropsWithChildren, type ReactNode } from 'react';
 
 export default function SettingsForm({ children, identityChildren }: PropsWithChildren<{ identityChildren?: ReactNode }>) {
   const { t } = useTranslation();
-  const { focused, radius, language, changeRadius, changeLanguage, systemVoice, soundEffects, changeAudio, busy, message, dirty, valid, save, undo, undoEpoch, storageError } = useSettingsDraft();
+  const { focused, radius, language, changeRadius, changeLanguage, soundEffects, changeSoundEffects,
+    showFeaturedBoundaries, changeFeaturedBoundaries, busy, message, dirty, valid, save, undo, undoEpoch, storageError } = useSettingsDraft();
   const viewport = useRef(0);
   const offset = useRef(0);
   const saveBox = useRef<{y:number;height:number}|null>(null);
@@ -60,12 +62,22 @@ export default function SettingsForm({ children, identityChildren }: PropsWithCh
     </View>
     <View className="gap-3 rounded-card bg-surface p-5">
       <Text accessibilityRole="header" className="font-sans text-section font-ui-semibold text-brand-strong">{t('settings.arAudio')}</Text>
-      {(['systemVoice', 'soundEffects'] as const).map(key => <View key={key} className="min-h-12 flex-row items-center gap-5">
-        <Text className="flex-1 font-sans text-base text-foreground">{t(`settings.${key}`)}</Text>
-        <Switch accessibilityLabel={t(`settings.${key}`)} hitSlop={10} isSelected={key === 'systemVoice' ? systemVoice : soundEffects} isDisabled={busy} onSelectedChange={value => changeAudio(key, value)} />
-      </View>)}
+      <View className="min-h-12 flex-row items-center gap-5">
+        <Text className="flex-1 font-sans text-base text-foreground">{t('settings.soundEffects')}</Text>
+        <Switch accessibilityLabel={t('settings.soundEffects')} hitSlop={10} isSelected={soundEffects} isDisabled={busy} onSelectedChange={changeSoundEffects} />
+      </View>
     </View>
     <ReminderSettings />
+    <View className="gap-2 rounded-card bg-surface p-5">
+      <Text accessibilityRole="header" className="font-sans text-section font-ui-semibold text-brand-strong">{t('settings.debug')}</Text>
+      <View className="min-h-12 flex-row items-center gap-5">
+        <Text className="flex-1 font-sans text-base text-foreground">{t('settings.showFeaturedBoundaries')}</Text>
+        <Switch accessibilityLabel={t('settings.showFeaturedBoundaries')} accessibilityHint={t('settings.featuredBoundariesDescription')}
+          hitSlop={10} isSelected={showFeaturedBoundaries} isDisabled={busy} onSelectedChange={changeFeaturedBoundaries} />
+      </View>
+      <Text className="font-sans text-sm text-muted">{t('settings.featuredBoundariesDescription')}</Text>
+      <PassportFilmingActions />
+    </View>
     <AboutSettings />
     {storageError && <Text accessibilityRole="alert" className="font-sans text-sm text-danger">{t(storageError)}</Text>}
     {message && <Text accessibilityLiveRegion="polite" className="font-sans text-sm text-foreground">{t(message)}</Text>}

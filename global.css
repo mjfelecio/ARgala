@@ -34,6 +34,7 @@
   --color-map-road-major: #F8ECD2;
   --color-map-road-outline: #D5DDD2;
   --color-route-area: color-mix(in srgb, var(--color-route) 8%, transparent);
+  --color-map-featured-boundary-fill: color-mix(in srgb, var(--color-seafoam) 18%, transparent);
   /* Compatibility alias for older screen compositions. */
   --color-page-mint: var(--color-page);
   --color-ink-secondary: #3F4942;

@@ -16,7 +16,7 @@ export function nearbySearchOrigin(sample: WatcherSample | null, status: string,
 export type NearbyHeadingStatus = 'weak' | 'ready' | 'unavailable' | 'no-reading';
 
 type ScanScope = { location: Coordinate; language: NonNullable<NearbySearch['language']> };
-type ScanResult = Readonly<{ id: number; places: Place[]; receivedAt: number; elapsedAt: number; language: ScanScope['language'] }>;
+type ScanResult = Readonly<{ id: number; places: Place[]; origin: Coordinate; receivedAt: number; elapsedAt: number; language: ScanScope['language'] }>;
 type ScanSnapshot = Readonly<{ result: ScanResult | null; busy: boolean; error: unknown; expired: boolean }>;
 const initialScan: ScanSnapshot = { result: null, busy: false, error: null, expired: false };
 
@@ -58,12 +58,13 @@ export class NearbyScan {
   async scan({ location, language }: ScanScope) {
     if (this.snapshot.busy || !isCoordinate(location)) return;
     const id = ++this.generation;
+    const origin = { ...location };
     this.publish({ ...this.snapshot, busy: true, error: null });
     try {
-      const places = await this.search({ center: { ...location }, language, radiusMeters: DISCOVERY.radiusMeters });
+      const places = await this.search({ center: origin, language, radiusMeters: DISCOVERY.radiusMeters });
       if (id !== this.generation) return;
       const distinct = new Map(places.map(place => [place.providerId, place]));
-      const result = { id, places: [...distinct.values()].slice(0, DISCOVERY.maxResults), receivedAt: this.now(), elapsedAt: this.elapsed(), language };
+      const result = { id, places: [...distinct.values()].slice(0, DISCOVERY.maxResults), origin, receivedAt: this.now(), elapsedAt: this.elapsed(), language };
       this.publish({ result, busy: false, error: null, expired: false });
     } catch (error) {
       if (id === this.generation) this.publish({ ...this.snapshot, busy: false, error });
@@ -79,32 +80,16 @@ export function matchCameraHeading(pose: PoseSample, trueHeading: number) {
 }
 
 /** Viro and Android deliver different streams. Establish north only after
- * consistent pairs while the camera is nearly still, then accept small corrections. */
+ * consistent pairs while the camera is nearly still. */
 export class CameraNorthAlignment {
-  private current: { offset: number; at: number } | null = null;
   private candidate: { offset: number; heading: number; first: number; last: number; count: number } | null = null;
 
   reset() {
-    this.current = null;
     this.candidate = null;
-  }
-
-  get(now: number) {
-    const current = this.current;
-    return current && now >= current.at && now - current.at < 1200 ? current.offset : null;
   }
 
   observe(offset: number, heading: number, now: number) {
     if (![offset, heading, now].every(Number.isFinite)) return null;
-    const stable = this.get(now);
-    const correction = stable === null ? null : relativeHeading(offset, stable);
-    if (stable !== null && correction !== null && Math.abs(correction) <= 15) {
-      const adjusted = relativeHeading(stable + correction * 0.18, 0);
-      this.current = { offset: adjusted, at: now };
-      return adjusted;
-    }
-    this.current = null;
-
     const candidate = this.candidate;
     if (!candidate || now <= candidate.last || now - candidate.last > 400 ||
         Math.abs(relativeHeading(offset, candidate.offset)) > 8 || Math.abs(relativeHeading(heading, candidate.heading)) > 8) {
@@ -114,7 +99,6 @@ export class CameraNorthAlignment {
     candidate.last = now;
     if (++candidate.count < 3 || now - candidate.first < 150) return null;
     this.candidate = null;
-    this.current = { offset, at: now };
     return offset;
   }
 }

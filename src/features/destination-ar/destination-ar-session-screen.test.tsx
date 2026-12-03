@@ -32,7 +32,7 @@ vi.mock('expo-location', () => ({
   watchPositionAsync: native.positionWatch,
 }));
 vi.mock('@/features/places/service', () => ({ placesService: { nearby: native.scanNearby } }));
-vi.mock('./camera-heading', () => ({ cameraHeadingModule: native.headingModule, updateHeadingLocation: vi.fn() }));
+vi.mock('./camera-heading', () => ({ cameraHeadingModule: native.headingModule }));
 vi.mock('expo-camera', () => ({ Camera: { getCameraPermissionsAsync: native.get, requestCameraPermissionsAsync: native.request } }));
 vi.mock('@/features/settings/provider', () => ({ useSettings: () => ({ systemVoice: true, soundEffects: true, language: translations?.resolvedLanguage ?? 'en' }) }));
 vi.mock('./intro-emblem-asset', () => ({ introEmblemAsset: 1 }));
@@ -64,11 +64,8 @@ const navigation = { isFocused: () => native.focused, addListener: (name: string
   const set = native.transitions.get(name) ?? new Set(); native.transitions.set(name, set); set.add(callback); return () => set.delete(callback);
 } };
 let tree: ReactTestRenderer | undefined; let translations: i18n; let child: () => React.ReactElement;
-const scrollNearbyResults = vi.fn();
 function wrapper() { return React.createElement(I18nextProvider, { i18n: translations }, withHeroUI(React.createElement(native.context!.Provider, { value: navigation }, React.createElement(native.focusContext!.Provider, { value: native.focused }, child(), React.createElement(PortalHost))))); }
-async function mount(element?: () => React.ReactElement) { if (element) child = element; await act(async () => { tree = create(wrapper(), {
-  createNodeMock: node => (node.props as { testID?: string }).testID === 'ar-nearby-results-scroll' ? { scrollTo: scrollNearbyResults } : null,
-}); }); }
+async function mount(element?: () => React.ReactElement) { if (element) child = element; await act(async () => { tree = create(wrapper()); }); }
 async function update() { await act(async () => tree!.update(wrapper())); }
 async function layout() { await act(async () => tree!.root.findByProps({ testID: 'destination-ar-scene' }).props.onLayout({ nativeEvent: { layout: { width: 360, height: 800 } } })); }
 async function press(key: string) { await act(async () => tree!.root.findAllByType('button').find(node => node.props.accessibilityLabel === translations.t(key))!.props.onPress()); }
@@ -102,7 +99,7 @@ it('switches the actual Showcase camera layers in sequence and scans only on exp
   const Scene = getExhibitSceneHost('D01')!;
   native.exhibit.mockResolvedValue(Scene);
   const stop = vi.fn();
-  const heading = { start: vi.fn(), stop: vi.fn(),
+  const heading = { start: vi.fn(), stop: vi.fn(), setLocation: vi.fn(),
     addListener: vi.fn((_event: string, _receive: (event: { owner: number; degrees: number | null; measuredAt: number }) => void) => ({ remove: vi.fn() })) };
   native.headingModule.mockReturnValue(heading);
   const back = vi.spyOn(BackHandler, 'addEventListener');
@@ -124,7 +121,7 @@ it('switches the actual Showcase camera layers in sequence and scans only on exp
   };
   await pressMode('nearby');
   expect(node('ar-view-details').props.animation.run).toBe(true);
-  expect(node('ar-view-nearby')).toBeUndefined();
+  expect(node('ar-view-nearby').props.visible).toBe(false);
   const retired = node('ar-view-details').props.animation.onFinish;
   await act(async () => retired());
   expect(node('ar-view-details').props.visible).toBe(false);
@@ -174,28 +171,24 @@ it('switches the actual Showcase camera layers in sequence and scans only on exp
     });
   };
   await act(async () => fix(101));
-  await pair(0, 2000);
+  await pair(null, 8000);
   expect(node('ar-nearby-bearing-frame').props.visible).toBe(true);
   await press('arNearby.rescan');
   expect(native.scanNearby).toHaveBeenCalledTimes(2);
-  await act(async () => fix(5));
-  await pair(0);
-  await pair(0);
-  await pair(0);
-  expect(node('ar-nearby-bearing-frame').props.visible).toBe(true);
-  await pair(null);
-  await act(async () => { await vi.advanceTimersByTimeAsync(4899); });
-  expect(node('ar-nearby-bearing-frame').props.visible).toBe(true);
-  await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+  expect(heading.stop).toHaveBeenCalledOnce();
+  await act(async () => nativeScene.props.onTrackingUpdated(2, 1));
   expect(node('ar-nearby-bearing-frame').props.visible).toBe(false);
-  await pair(0);
-  await pair(0);
-  await pair(0);
-  expect(node('ar-nearby-bearing-frame').props.visible).toBe(true);
-  await act(async () => tree!.root.findByType('native-scene' as React.ElementType).props.onTrackingUpdated(2, 1));
   await act(async () => tapCard());
-  expect(copy()).not.toContain('ar-nearby-results-screen');
+  expect(nativeUi.openURL).not.toHaveBeenCalled();
   expect(copy()).toContain(translations.t('arNearby.trackingLost'));
+  await act(async () => nativeScene.props.onTrackingUpdated(3, 1));
+  expect(node('ar-nearby-bearing-frame').props.visible).toBe(false);
+  await pair(null);
+  expect(node('ar-nearby-bearing-frame').props.visible).toBe(true);
+  expect(heading.start).toHaveBeenCalledOnce();
+  await act(async () => tapCard());
+  expect(nativeUi.openURL).not.toHaveBeenCalled();
+  await act(async () => nativeScene.props.onTrackingUpdated(2, 1));
   const resultsButton = () => tree!.root.findAllByType('button').find(button => button.props.accessibilityLabel === translations.t('arNearby.results', { count: 1 }))!;
   const list = resultsButton();
   expect(list.props.disabled).toBeFalsy();
@@ -242,7 +235,7 @@ it('switches the actual Showcase camera layers in sequence and scans only on exp
   await ready([0, 2, 0], [0, 0, -1], false);
   await pressMode('details');
   await act(async () => node('ar-view-nearby').props.animation.onFinish());
-  expect(node('ar-view-nearby')).toBeUndefined();
+  expect(node('ar-view-nearby').props.visible).toBe(false);
   await act(async () => node('ar-view-details').props.animation.onFinish());
   expect(cameras()[0]).not.toBe(camera);
   expect(node('ring-focused-panel')).toBeDefined();
@@ -253,11 +246,11 @@ it('switches the actual Showcase camera layers in sequence and scans only on exp
   await act(async () => { await vi.advanceTimersByTimeAsync(1000); retiredScan(); });
   expect(native.scanNearby).toHaveBeenCalledTimes(2);
 });
-it('reveals the selected Nearby card in the results list and opens Maps only from its button', async () => {
+it('opens the exact tapped Nearby place during GPS loss and retires callbacks on rescan and expiry', async () => {
   native.reduced = true;
   const { getExhibitSceneHost } = await import('./exhibit-ring-scene');
   native.exhibit.mockResolvedValue(getExhibitSceneHost('D01')!);
-  const heading = { start: vi.fn(), stop: vi.fn(),
+  const heading = { start: vi.fn(), stop: vi.fn(), setLocation: vi.fn(),
     addListener: vi.fn((_event: string, _receive: (event: { owner: number; degrees: number; measuredAt: number }) => void) => ({ remove: vi.fn() })) };
   native.headingModule.mockReturnValue(heading);
   const fix = (accuracy: number) => ({ coords: { latitude: 11, longitude: 124, accuracy }, timestamp: Date.now() });
@@ -270,7 +263,6 @@ it('reveals the selected Nearby card in the results list and opens Maps only fro
     { id: 'selected', providerId: 'selected', name: 'Selected place', provider: 'google', coordinates: { latitude: 11.002, longitude: 124 }, attributions: [] },
   ]);
   nativeUi.openURL.mockReset().mockResolvedValue(undefined);
-  scrollNearbyResults.mockClear();
   await mount(() => <ShowcaseScreen />);
   await selectDestination('D01'); await layout(); await start(); await ready();
   await act(async () => tree!.root.findAllByType('button').find(button => button.props.testID === 'ar-select-nearby')!.props.onPress());
@@ -286,34 +278,31 @@ it('reveals the selected Nearby card in the results list and opens Maps only fro
   const card = tree!.root.findAllByType('node' as React.ElementType)
     .find(item => item.props.position?.[2] === -3.05 && item.props.onClick)!;
   const tapCard = card.props.onClick;
-  // The visible card remains usable during the brief GPS display buffer.
-  await act(async () => native.positionWatch.mock.calls[0][1](fix(101)));
+  const camera = cameras()[0];
+  await act(async () => {
+    native.positionWatch.mock.calls[0][1](fix(101));
+    await vi.advanceTimersByTimeAsync(10000);
+  });
+  expect(node('ar-nearby-bearing-frame').props.visible).toBe(true);
   await act(async () => tapCard());
-  expect(nativeUi.openURL).not.toHaveBeenCalled();
-  expect(cameras()).toHaveLength(0);
-  const scroll = () => tree!.root.findByProps({ testID: 'ar-nearby-results-scroll' });
-  const selected = () => tree!.root.findByProps({ testID: 'ar-nearby-selected-row' });
-  expect(selected().findAllByType('text').some(item => item.props.children === 'Selected place')).toBe(true);
-  await act(async () => selected().props.onLayout({ nativeEvent: { layout: { y: 612 } } }));
-  expect(scrollNearbyResults).not.toHaveBeenCalled();
-  await act(async () => scroll().props.onContentSizeChange(360, 920));
-  expect(scrollNearbyResults).toHaveBeenCalledExactlyOnceWith({ y: 604, animated: false });
-  expect(selected().props.className).toContain('bg-mint');
-  await act(async () => { await vi.advanceTimersByTimeAsync(1600); });
-  expect(selected().props.className).not.toContain('bg-mint');
-  await act(async () => selected().props.onLayout({ nativeEvent: { layout: { y: 620 } } }));
-  expect(scrollNearbyResults).toHaveBeenCalledOnce();
-
-  const mapsLabel = translations.t('arNearby.openPlaceInMaps', { name: 'Selected place' });
-  const openMaps = scroll().findAllByType('button').find(button => button.props.accessibilityLabel === mapsLabel)!.props.onPress;
-  await act(async () => openMaps());
   expect(nativeUi.openURL).toHaveBeenCalledExactlyOnceWith('https://www.google.com/maps/search/?api=1&query=Selected%20place&query_place_id=selected');
-  expect(native.scanNearby).toHaveBeenCalledOnce();
-  await press('arNearby.returnToAr');
-  await act(async () => { tapCard(); openMaps(); });
-  expect(nativeUi.openURL).toHaveBeenCalledOnce();
+  expect(cameras()[0]).toBe(camera);
   expect(copy()).not.toContain('ar-nearby-results-screen');
-  expect(cameras()).toHaveLength(1);
+  expect(native.scanNearby).toHaveBeenCalledOnce();
+  await act(async () => native.positionWatch.mock.calls[0][1](fix(5)));
+  await press('arNearby.rescan');
+  expect(native.scanNearby).toHaveBeenCalledTimes(2);
+  expect(heading.start).toHaveBeenCalledOnce();
+  await act(async () => tapCard());
+  expect(nativeUi.openURL).toHaveBeenCalledOnce();
+  const latest = tree!.root.findAllByType('node' as React.ElementType)
+    .find(item => item.props.position?.[2] === -3.05 && item.props.onClick)!.props.onClick;
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(AR.nearbyReuseMs);
+    latest();
+  });
+  expect(node('ar-nearby-bearing-frame').props.visible).toBe(false);
+  expect(nativeUi.openURL).toHaveBeenCalledOnce();
 });
 
 it('expires Nearby GPS without a new sample or a recurring scene render and checks freshness on Scan', async () => {

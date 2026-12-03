@@ -11,7 +11,7 @@ import { placesService, type Place } from '@/features/places/service';
 import { createMapSelectionIntent } from '@/features/places/map-selection-intent';
 import MapScreen from './map-screen';
 
-const state = vi.hoisted(() => ({ focused: true, active: true, principal: 'guest', params: {} as Record<string, string | undefined>, context: null as React.Context<boolean | undefined> | null, navigationContext: null as React.Context<unknown> | null, animate: vi.fn(), position: null as {latitude:number;longitude:number}|null, language: 'en' as 'en'|'ja'|'ko' }));
+const state = vi.hoisted(() => ({ focused: true, active: true, principal: 'test-account', params: {} as Record<string, string | undefined>, context: null as React.Context<boolean | undefined> | null, navigationContext: null as React.Context<unknown> | null, animate: vi.fn(), position: null as {latitude:number;longitude:number}|null, language: 'en' as 'en'|'ja'|'ko' }));
 vi.mock('expo-router', async () => {
   const { createRequire } = await import('node:module'); const require = createRequire(import.meta.url);
   const focus = require('expo-router/build/react-navigation/core/useIsFocused');
@@ -23,8 +23,9 @@ vi.mock('expo-router', async () => {
 vi.mock('expo-constants', () => ({default:{expoConfig:{extra:{mapsConfigured:true}}}}));
 vi.mock('react-native-maps', async () => {
   const {createElement,forwardRef,useImperativeHandle}=await import('react');
-  return {default:forwardRef((props:Record<string,unknown>,ref)=>{useImperativeHandle(ref,()=>({animateToRegion:state.animate}));return createElement('map',props);}),Marker:'marker',Callout:'callout',PROVIDER_GOOGLE:'google'};
+  return {default:forwardRef((props:Record<string,unknown>,ref)=>{useImperativeHandle(ref,()=>({animateToRegion:state.animate,animateCamera:vi.fn()}));return createElement('map',props);}),Marker:'marker',Callout:'callout',PROVIDER_GOOGLE:'google'};
 });
+vi.mock('@/features/auth/provider', () => ({ useAuth: () => ({ session: { user: { id: state.principal } } }) }));
 vi.mock('@/features/settings/provider',()=>({useSettings:()=>({language:state.language,activationRadiusMeters:100})}));
 vi.mock('@/features/location/use-device-location',()=>({useDeviceLocation:()=>({position:state.position,accuracy:state.position?8:null,status:state.position?'ready':'loading',watcherStatus:'pending',watcherSample:null,retry:vi.fn()})}));
 vi.mock('@/features/journal/context',()=>({useJournal:()=>({principalId:state.principal,metadata:{},state:{bookmarks:[]},ready:true,save:vi.fn()})}));
@@ -34,12 +35,12 @@ let tree:ReactTestRenderer|undefined;let client:QueryClient;let translations:i18
 const place:Place={id:'google:sample',provider:'google',providerId:'sample',name:'Fresh details',coordinates:{latitude:11,longitude:124},source:'discovery',attributions:[]};
 const navigation={isFocused:()=>state.focused,addListener:()=>()=>{}};
 function render(){const NavProvider=state.navigationContext!.Provider;const FocusProvider=state.context!.Provider;return <NavProvider value={navigation}><FocusProvider value={state.focused}><I18nextProvider i18n={translations}><QueryClientProvider client={client}>{withHeroUI(<MapScreen/>)}</QueryClientProvider></I18nextProvider></FocusProvider></NavProvider>;}
-function begin(principalId='guest') {const token=createMapSelectionIntent(client,{providerId:'sample',principalId,name:'My saved label',coordinates:place.coordinates,capturedAt:Date.now(),language:'en'});state.params={placeId:'sample',selectionToken:token};return token;}
+function begin(principalId='test-account') {const token=createMapSelectionIntent(client,{providerId:'sample',principalId,name:'My saved label',coordinates:place.coordinates,capturedAt:Date.now(),language:'en'});state.params={placeId:'sample',selectionToken:token};return token;}
 async function mount(){await act(async()=>{tree=create(render());});}
 async function ready(){await act(async()=>tree!.root.findByType('map').props.onMapReady());}
 async function press(key:string){const button=tree!.root.findAllByType('button').find(item=>item.props.accessibilityLabel===translations.t(key));expect(button,key).toBeDefined();await act(async()=>button!.props.onPress());}
 beforeEach(async()=>{
-  Object.assign(globalThis,{IS_REACT_ACT_ENVIRONMENT:true,__DEV__:false});Object.assign(state,{focused:true,active:true,principal:'guest',params:{},position:null,language:'en'});state.animate.mockClear();
+  Object.assign(globalThis,{IS_REACT_ACT_ENVIRONMENT:true,__DEV__:false});Object.assign(state,{focused:true,active:true,principal:'test-account',params:{},position:null,language:'en'});state.animate.mockClear();
   client=new QueryClient({defaultOptions:queryClient.getDefaultOptions()});notifyManager.setScheduler(cb=>cb());
   translations=createInstance();await translations.use(initReactI18next).init({...localizationOptions,lng:'en',react:{useSuspense:false}});
   vi.mocked(placesService.search).mockReset();vi.mocked(placesService.nearby).mockReset();vi.mocked(placesService.details).mockReset().mockResolvedValue(place);nativeUi.openURL.mockReset().mockResolvedValue(undefined);
@@ -79,20 +80,20 @@ it('does not recenter a saved handoff a second time when GPS arrives after the u
 });
 it('centers an ID-only saved place when explicit details resolve without GPS',async()=>{
   let resolve!:(value:Place)=>void;vi.mocked(placesService.details).mockImplementation(()=>new Promise(done=>{resolve=done;}));
-  const selectionToken=createMapSelectionIntent(client,{providerId:'sample',principalId:'guest',language:'en'});state.params={placeId:'sample',selectionToken};
+  const selectionToken=createMapSelectionIntent(client,{providerId:'sample',principalId:'test-account',language:'en'});state.params={placeId:'sample',selectionToken};
   await mount();await ready();expect(state.animate).not.toHaveBeenCalled();await act(async()=>resolve(place));
   expect(state.animate).toHaveBeenCalledExactlyOnceWith({...place.coordinates,latitudeDelta:0.02,longitudeDelta:0.02},400);
 });
 it('a user pan retires eventual handoff camera positioning while the explicit lookup can still complete',async()=>{
   let resolve!:(value:Place)=>void;vi.mocked(placesService.details).mockImplementation(()=>new Promise(done=>{resolve=done;}));
-  const selectionToken=createMapSelectionIntent(client,{providerId:'sample',principalId:'guest',language:'en'});state.params={placeId:'sample',selectionToken};await mount();await ready();
+  const selectionToken=createMapSelectionIntent(client,{providerId:'sample',principalId:'test-account',language:'en'});state.params={placeId:'sample',selectionToken};await mount();await ready();
   await act(async()=>tree!.root.findByType('map').props.onPanDrag());state.position={latitude:12,longitude:125};await act(async()=>tree!.update(render()));await act(async()=>resolve(place));
   expect(state.animate).not.toHaveBeenCalled();expect(JSON.stringify(tree!.toJSON())).toContain('Fresh details');
 });
 it('does not recreate a retired camera command while URL clearing is delayed',async()=>{
   const {router}=await import('expo-router');vi.mocked(router.setParams).mockImplementation(()=>{});
   let resolve!:(value:Place)=>void;vi.mocked(placesService.details).mockImplementation(()=>new Promise(done=>{resolve=done;}));
-  const selectionToken=createMapSelectionIntent(client,{providerId:'sample',principalId:'guest',language:'en'});state.params={placeId:'sample',selectionToken};await mount();await ready();
+  const selectionToken=createMapSelectionIntent(client,{providerId:'sample',principalId:'test-account',language:'en'});state.params={placeId:'sample',selectionToken};await mount();await ready();
   await act(async()=>tree!.root.findByType('map').props.onPanDrag());await act(async()=>resolve(place));
   expect(state.animate).not.toHaveBeenCalled();
 });

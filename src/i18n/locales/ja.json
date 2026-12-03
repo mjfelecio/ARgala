@@ -76,12 +76,21 @@
     "undo": "元に戻す",
     "undoChanges": "設定の変更を元に戻す",
     "arAudio": "ARオーディオ",
+    "debug": "デバッグ",
+    "showFeaturedBoundaries": "特集スポットの境界と入口を表示",
+    "featuredBoundariesDescription": "探索マップに青緑色のAR境界と、経路案内で使う入口のマーカーを表示します。",
+    "clearPassportStamps": "パスポートのスタンプを消去",
+    "restorePassportStamps": "保存済みのスタンプを復元",
+    "passportFilmingDescription": "撮影用に、この端末で空のパスポートを使い始めます。",
+    "passportFilmingActive": "この端末では撮影用パスポートを使用中です。撮影後は保存済みのスタンプを復元できます。",
     "systemVoice": "システム音声",
     "soundEffects": "効果音",
     "radiusHelp": "ARの有効範囲は{{meters}} mの周辺検索とは別です。{{min}}〜{{max}} mの整数を入力してください。",
     "loadFailed": "設定を読み込めませんでした。"
   },
   "map": {
+    "featuredEntrance": "経路案内の入口",
+    "approximateFeaturedEntrance": "経路案内の入口（おおよその位置）",
     "title": "近くの場所",
     "recenter": "現在地へ",
     "camera": "ARを開く",
@@ -140,9 +149,13 @@
   },
   "service": {
     "failed": "リクエストを完了できませんでした。再試行してください。",
-    "unavailable": "サービスを利用できません。接続を確認して再試行してください。",
+    "unavailable": "サービスを一時的に利用できません。時間をおいて再試行してください。",
     "rateLimited": "リクエストが多すぎます。1分待ってから再試行してください。",
-    "unauthorized": "続行するには再度ログインしてください。",
+    "unauthorized": "続行するにはログインしてください。",
+    "signInSearch": "検索にはログイン",
+    "signInDetails": "詳細を見るにはログイン",
+    "signInNearby": "ログインして周辺の場所を検索",
+    "signInDirections": "ログインして経路を表示",
     "routeUnavailable": "この目的地への徒歩ルートはありません。"
   },
   "ar": {
@@ -408,7 +421,7 @@
     "tap": "タップして開く",
     "poseRequired": "正面を向き、端末をゆっくり動かしてから再設定してください。",
     "poseRate": "姿勢通知: {{received}}/秒 · 位置出力: {{applied}}/秒",
-    "imageCredit": "提供：{{credit}}",
+    "imageSource": "出典：{{source}}",
     "imageFailed": "画像を表示できません"
   },
   "destinationSession": {

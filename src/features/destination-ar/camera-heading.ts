@@ -1,5 +1,4 @@
 import { Platform } from 'react-native';
-import type { WatcherSample } from '@/features/destinations/proximity';
 
 type CameraHeadingModule = {
   addListener(event: 'onHeading', listener: (event: { owner: number; degrees: number | null; measuredAt: number }) => void): { remove(): void };
@@ -18,8 +17,4 @@ export function cameraHeadingModule(): CameraHeadingModule | null {
   } catch {
     return null;
   }
-}
-
-export function updateHeadingLocation(module: CameraHeadingModule, owner: number, fix: WatcherSample) {
-  module.setLocation(owner, fix.position.latitude, fix.position.longitude, fix.timestamp);
 }

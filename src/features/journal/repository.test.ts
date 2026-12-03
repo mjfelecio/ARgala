@@ -30,6 +30,30 @@ it('stamps only a verified established event and keeps the first visit once', ()
  const state=emptyJournal(); expect(stampDestination(state,'D01',100,'development')).toEqual(state);
  const first=stampDestination(state,'D01',100,'verified'); expect(stampDestination(first,'D01',200,'verified').stamps).toEqual([{destinationId:'D01',visitedAt:100}]);
 });
+it('resets and restores a device-local filming Passport without replacing verified or synced stamps', async () => {
+  const { repo, disk } = setup();
+  const current = () => true;
+  const original = await repo.awardStamp('user-a', 'D01', 100, current);
+  await repo.save('user-a', ref, true, { label: 'My place' });
+  const request = await repo.prepareSync('user-a');
+  const originalDocument = disk.get(repo.key('user-a'));
+  expect((await repo.setFilmingPassport('user-a', true, current)).filmingStamps).toEqual([]);
+  await repo.awardStamp('user-a', 'D01', 200, current);
+  expect(disk.get(repo.key('user-a'))).toBe(originalDocument);
+  const cloud = await repo.acceptSync('user-a', request, {
+    status: 'applied', requestId: request.flight.requestId, sequence: request.flight.sequence, revision: 1,
+    journal: { ...request.flight.journal, stamps: [...request.flight.journal.stamps, { destinationId: 'D02', visitedAt: 150 }] },
+  });
+  expect(cloud.journal.stamps).toEqual([...original.journal.stamps, { destinationId: 'D02', visitedAt: 150 }]);
+  expect((await repo.openLocal('user-a')).filmingStamps).toEqual([{ destinationId: 'D01', visitedAt: 200 }]);
+  expect((await repo.openLocal('user-b')).filmingStamps).toBeUndefined();
+  expect((await repo.setFilmingPassport('user-a', true, current)).filmingStamps).toEqual([]);
+  const restored = await repo.setFilmingPassport('user-a', false, current);
+  expect(restored.filmingStamps).toBeUndefined();
+  expect(restored.journal.stamps).toEqual(cloud.journal.stamps);
+  expect(restored.journal.bookmarks).toEqual([ref]);
+  expect(restored.metadata['google:ChIJ_test'].label).toBe('My place');
+});
 it('preserves Google IDs exactly within the shared payload budget and rejects excess entries', () => {
  const id='ChIJ_'+ 'x'.repeat(600); expect(saveBookmark(emptyJournal(),{kind:'google',id},true).bookmarks[0].id).toBe(id);
  expect(() => saveBookmark(emptyJournal(),{kind:'google',id:'x'.repeat(5000)},true)).toThrow();

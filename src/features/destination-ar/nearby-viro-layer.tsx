@@ -1,28 +1,29 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ViroAnimations, ViroNode } from '@reactvision/react-viro';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useTranslation } from 'react-i18next';
-import type { WatcherSample } from '@/features/destinations/proximity';
+import type { Coordinate } from '@/features/location/geo';
 import { ArText } from './ar-text';
-import { cameraHeadingModule, updateHeadingLocation } from './camera-heading';
+import { cameraHeadingModule } from './camera-heading';
 import { HolographicFrame } from './holographic-frame';
 import { nearbyCardDefaults } from './nearby-card-layout';
-import { CameraNorthAlignment, matchCameraHeading, nearbySearchOrigin, type NearbyCard, type NearbyHeadingStatus } from './nearby-mode';
+import { CameraNorthAlignment, matchCameraHeading, type NearbyCard, type NearbyHeadingStatus } from './nearby-mode';
 import type { ArNativeStyle } from './native-styles';
 import { validPose } from './scene-geometry';
 import type { PoseSample, Vector3 } from './types';
 
 export type NearbySceneContent = Readonly<{
-  enabled: boolean; resultId: number | null;
-  cards: readonly NearbyCard[]; fix: WatcherSample | null;
-  onHeading(status: NearbyHeadingStatus): void; onSelectPlace(providerId: string): void;
+  enabled: boolean;
+  result: { id: number; origin: Coordinate; receivedAt: number } | null;
+  cards: readonly NearbyCard[];
+  onHeading(status: NearbyHeadingStatus): void;
+  onSelectPlace(resultId: number, providerId: string): void;
 }>;
 
 const pairingMs = 250;
 const headingMaxAgeMs = 180;
-export const nearbyDisplayGraceMs = 5000;
-const emptyCards: readonly NearbyCard[] = [];
-type Placement = { offset: number; at: number; cards: readonly NearbyCard[] };
+const transformIntervalMs = 100;
+const minimumTranslationMeters = 0.02;
 let nextHeadingOwner = 0;
 const origin: Vector3 = [0, 0, 0];
 
@@ -32,76 +33,61 @@ export function NearbyViroLayer({ content, tracking, interactive, animateArrival
   const { t } = useTranslation();
   const root = useRef<ViroNode>(null);
   const latestPose = useRef<{ sample: PoseSample; at: number } | null>(null);
-  const [alignment] = useState(() => new CameraNorthAlignment());
-  const lastTransform = useRef(-Infinity);
-  const [shown, setShown] = useState(emptyCards);
-  const placement = useRef<Placement | null>(null);
-  const expiryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const interactiveRef = useRef(false);
+  const lastTransform = useRef<{ position: Vector3; at: number } | null>(null);
+  const offset = useRef<number | null>(null);
   const [module] = useState(cameraHeadingModule);
-  const { onHeading } = content;
-  const headingOwner = useRef<number | null>(null);
-  const evidence = useRef(content);
-  const running = content.enabled && tracking && content.resultId !== null;
-  const clearDisplay = useCallback(() => {
-    clearTimeout(expiryTimer.current);
-    expiryTimer.current = undefined;
-    if (!placement.current) return;
-    placement.current = null;
-    setShown(emptyCards);
-    onHeading('weak');
-  }, [onHeading]);
-  const expire = useCallback(function tick() {
-    const current = placement.current;
-    if (!current) return;
-    const remaining = current.at + nearbyDisplayGraceMs - performance.now();
-    if (remaining > 0) expiryTimer.current = setTimeout(tick, remaining);
-    else clearDisplay();
-  }, [clearDisplay]);
+  const { onHeading, result, cards } = content;
+  const running = content.enabled && tracking && result !== null && cards.length > 0;
+  const epoch = useMemo(() => running ? Symbol() : null, [running]);
+  const [placedEpoch, setPlacedEpoch] = useState<symbol | null>(null);
+  const committedTap = useRef<{ epoch: symbol; resultId: number } | null>(null);
+
+  const place = useCallback((position: Vector3, headingOffset: number, now: number) => {
+    root.current?.setNativeProps({ position, rotation: [0, -headingOffset, 0] });
+    lastTransform.current = { position, at: now };
+    setPlacedEpoch(epoch);
+    onHeading('ready');
+  }, [epoch, onHeading]);
 
   useLayoutEffect(() => {
-    interactiveRef.current = interactive && running;
-    return () => { interactiveRef.current = false; };
-  }, [interactive, running]);
-  useLayoutEffect(() => {
-    evidence.current = content;
-  }, [content]);
-  useLayoutEffect(() => {
-    if (!running) {
-      headingOwner.current = null;
-      clearDisplay();
-      return;
-    }
+    if (!running) return;
     const unregister = registerPose(sample => {
       if (!validPose(sample)) return;
       const now = performance.now();
-      latestPose.current = { sample, at: now };
-      const current = placement.current;
-      if (!current || now - current.at >= nearbyDisplayGraceMs || now - lastTransform.current < 90) return;
-      lastTransform.current = now;
-      root.current?.setNativeProps({ position: sample.position, rotation: [0, -current.offset, 0] });
+      if (offset.current === null) {
+        latestPose.current = { sample, at: now };
+        return;
+      }
+      const previous = lastTransform.current;
+      if (!previous) {
+        place(sample.position, offset.current, now);
+        return;
+      }
+      const [x, y, z] = sample.position;
+      const [previousX, previousY, previousZ] = previous.position;
+      if (now - previous.at < transformIntervalMs ||
+          Math.hypot(x - previousX, y - previousY, z - previousZ) < minimumTranslationMeters) return;
+      root.current?.setNativeProps({ position: sample.position });
+      lastTransform.current = { position: sample.position, at: now };
     });
     return () => {
       unregister();
-      clearTimeout(expiryTimer.current);
-      expiryTimer.current = undefined;
-      alignment.reset();
       latestPose.current = null;
-      lastTransform.current = -Infinity;
+      lastTransform.current = null;
     };
-  }, [alignment, running, registerPose, clearDisplay]);
+  }, [running, registerPose, place]);
+
   useLayoutEffect(() => {
-    if (module && content.fix && headingOwner.current !== null) updateHeadingLocation(module, headingOwner.current, content.fix);
-  }, [module, content.fix]);
-  useEffect(() => {
-    if (!running) return;
+    if (!running || !result || offset.current !== null) return;
     if (!module) { onHeading('unavailable'); return; }
+    onHeading('weak');
     const nativeOwner = ++nextHeadingOwner;
-    headingOwner.current = nativeOwner;
+    const alignment = new CameraNorthAlignment();
+    let listening = true;
     let latestHeadingAt = -Infinity;
     const startupTimeout = setTimeout(() => onHeading('no-reading'), 2500);
     const subscription = module.addListener('onHeading', ({ owner, degrees, measuredAt }) => {
-      if (owner !== nativeOwner || headingOwner.current !== nativeOwner) return;
+      if (owner !== nativeOwner || !listening) return;
       const age = Date.now() - measuredAt;
       if (!Number.isFinite(age) || age < -50 || age > headingMaxAgeMs || measuredAt <= latestHeadingAt) return;
       if (latestHeadingAt === -Infinity) {
@@ -113,46 +99,44 @@ export function NearbyViroLayer({ content, tracking, interactive, animateArrival
       const now = performance.now();
       const pose = latestPose.current;
       if (!pose || now - pose.at > pairingMs) return;
-      const offset = matchCameraHeading(pose.sample, degrees);
-      if (offset === null) { alignment.reset(); return; }
-      const next = alignment.observe(offset, degrees, now);
-      const { fix, cards } = evidence.current;
-      if (next === null || !nearbySearchOrigin(fix, 'ready', Date.now())) return;
-      if (!cards.length) { clearDisplay(); return; }
+      const pair = matchCameraHeading(pose.sample, degrees);
+      if (pair === null) { alignment.reset(); return; }
+      const aligned = alignment.observe(pair, degrees, now);
+      if (aligned === null) return;
 
-      // Only a jointly usable GPS fix and heading pair can renew the display.
-      // Render the last accepted layout through a short sensor interruption.
-      const previous = placement.current;
-      placement.current = { offset: next, at: now, cards };
-      if (previous?.cards !== cards) setShown(cards);
-      if (!previous || now - previous.at >= nearbyDisplayGraceMs) {
-        root.current?.setNativeProps({ position: pose.sample.position, rotation: [0, -next, 0] });
-        onHeading('ready');
-      }
-      if (expiryTimer.current === undefined) expiryTimer.current = setTimeout(expire, nearbyDisplayGraceMs);
+      offset.current = aligned;
+      latestPose.current = null;
+      stop();
+      place(pose.sample.position, aligned, now);
     });
-    module.start(nativeOwner);
-    if (evidence.current.fix) updateHeadingLocation(module, nativeOwner, evidence.current.fix);
-    return () => {
-      headingOwner.current = null;
+    function stop() {
+      if (!listening) return;
+      listening = false;
       clearTimeout(startupTimeout);
       subscription.remove();
-      module.stop(nativeOwner);
-    };
-  }, [alignment, running, module, onHeading, expire, clearDisplay]);
-  const canSelect = shown.length > 0 && interactive && running;
-  return <ViroNode ref={root} testID="ar-nearby-bearing-frame" position={origin} visible={shown.length > 0 && running} ignoreEventHandling={!canSelect}>
-    {shown.length > 0 && running && <NearbyCardArrival animate={animateArrival}>{shown.map(card => <ViroNode key={card.place.providerId} position={card.position} rotation={card.rotation} ignoreEventHandling={!canSelect}
+      module?.stop(nativeOwner);
+    }
+    module.start(nativeOwner);
+    module.setLocation(nativeOwner, result.origin.latitude, result.origin.longitude, result.receivedAt);
+    return stop;
+  }, [module, onHeading, place, result, running]);
+
+  const visible = running && placedEpoch === epoch;
+  const canSelect = visible && interactive;
+  useLayoutEffect(() => {
+    committedTap.current = canSelect && result && epoch ? { epoch, resultId: result.id } : null;
+    return () => { committedTap.current = null; };
+  }, [canSelect, result, epoch]);
+  return <ViroNode ref={root} testID="ar-nearby-bearing-frame" position={origin} visible={visible} ignoreEventHandling={!canSelect}>
+    {visible && result && <NearbyCardArrival key={result.id} animate={animateArrival}>{cards.map(card => <ViroNode key={card.place.providerId} position={card.position} rotation={card.rotation} ignoreEventHandling={!canSelect}
       onClick={canSelect ? () => {
-        const current = placement.current;
-        if (interactiveRef.current && current && performance.now() - current.at < nearbyDisplayGraceMs && current.cards.includes(card)) {
-          content.onSelectPlace(card.place.providerId);
-        }
+        const current = committedTap.current;
+        if (current?.epoch === epoch && current.resultId === result.id) content.onSelectPlace(result.id, card.place.providerId);
       } : undefined}>
       <HolographicFrame width={nearbyCardDefaults.width} height={nearbyCardDefaults.height} decorations={false} interactiveSurface={canSelect} />
       <ArText text={card.place.name} maxLines={2} textLineBreakMode="WordWrap" textClipMode="ClipToBounds"
         width={0.69} height={0.22} position={[0, 0.045, 0.006]} style={style.text(4.3, 'center', '600')} />
-      <ArText text={t('arNearby.distance', { meters: Math.round(card.distance) })} width={0.67} height={0.08}
+      <ArText text={t('arNearby.approximateDistance', { meters: Math.round(card.distance) })} width={0.67} height={0.08}
         position={[0, -0.1, 0.006]} style={style.text(3.2)} />
     </ViroNode>)}</NearbyCardArrival>}
   </ViroNode>;

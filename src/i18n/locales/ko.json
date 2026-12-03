@@ -76,12 +76,21 @@
     "undo": "되돌리기",
     "undoChanges": "설정 변경 되돌리기",
     "arAudio": "AR 오디오",
+    "debug": "디버그",
+    "showFeaturedBoundaries": "추천 명소 경계와 입구 표시",
+    "featuredBoundariesDescription": "탐색 지도에 청록색 AR 경계와 길찾기에 사용하는 입구 마커를 표시합니다.",
+    "clearPassportStamps": "여권 스탬프 지우기",
+    "restorePassportStamps": "저장된 여권 스탬프 복원",
+    "passportFilmingDescription": "촬영을 위해 이 기기에서 빈 여권으로 시작합니다.",
+    "passportFilmingActive": "이 기기에서 촬영용 여권을 사용 중입니다. 촬영이 끝나면 저장된 스탬프를 복원하세요.",
     "systemVoice": "시스템 음성",
     "soundEffects": "효과음",
     "radiusHelp": "AR 활성화 범위는 {{meters}}m 주변 검색과 별개입니다. {{min}}~{{max}}m 사이의 정수를 입력해 주세요.",
     "loadFailed": "설정을 불러오지 못했습니다."
   },
   "map": {
+    "featuredEntrance": "길찾기 입구",
+    "approximateFeaturedEntrance": "길찾기 입구 (대략적인 위치)",
     "title": "주변 장소",
     "recenter": "현재 위치로",
     "camera": "AR 열기",
@@ -140,9 +149,13 @@
   },
   "service": {
     "failed": "요청을 완료하지 못했습니다. 다시 시도하세요.",
-    "unavailable": "서비스를 이용할 수 없습니다. 연결을 확인하고 다시 시도하세요.",
+    "unavailable": "서비스를 일시적으로 이용할 수 없습니다. 잠시 후 다시 시도해 주세요.",
     "rateLimited": "요청이 너무 많습니다. 1분 후에 다시 시도하세요.",
-    "unauthorized": "계속하려면 다시 로그인하세요.",
+    "unauthorized": "계속하려면 로그인하세요.",
+    "signInSearch": "검색하려면 로그인",
+    "signInDetails": "상세 정보를 보려면 로그인",
+    "signInNearby": "로그인하여 주변 장소 찾기",
+    "signInDirections": "로그인하여 길찾기",
     "routeUnavailable": "이 목적지로 가는 도보 경로가 없습니다."
   },
   "ar": {
@@ -408,7 +421,7 @@
     "tap": "탭하여 열기",
     "poseRequired": "정면을 향해 휴대폰을 천천히 움직인 뒤 다시 설정하세요.",
     "poseRate": "자세 알림: {{received}}/초 · 위치 출력: {{applied}}/초",
-    "imageCredit": "출처: {{credit}}",
+    "imageSource": "출처: {{source}}",
     "imageFailed": "이미지를 표시할 수 없습니다"
   },
   "destinationSession": {
