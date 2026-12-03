@@ -6,6 +6,7 @@ import { ExhibitFrame } from './exhibit-frame';
 import { BundledGalleryPage, type ReadingCommand } from './information-panel';
 import { NativePanelAction } from './information-tile';
 import { galleryPages, galleryCursor, cursorAtPage } from './information-gallery';
+import { formatImageSource } from './image-source';
 import { readingSizes, type ReadingSize } from './reading-preference';
 import { readerLayout } from './reader-layout';
 import { ringMetrics } from './scene-geometry';
@@ -35,7 +36,7 @@ export function ExhibitGalleryPanel({ profile, selection, previous, reading, ena
   const hasNonPhotoMedia = profile.media.some(item => item.kind);
   const { ref, moving, closing, animation, transform } = usePanelTransition(selection, enabled, onComplete, animationPrefix);
   const layout = useCallback((size: ReadingSize) => galleryPages([], profile.media, locale, size,
-    credit => t('destinationRing.imageCredit', { credit }), t('destinations.englishFallback'), 'gallery', exhibitGalleryLayout.caption.height), [profile.media, locale, t]);
+    credit => formatImageSource(t, credit), t('destinations.englishFallback'), 'gallery', exhibitGalleryLayout.caption.height), [profile.media, locale, t]);
   const pages = useMemo(() => layout(reading.size), [layout, reading.size]);
   const validPrevious = profile.media.some(photo => photo.id === previous?.mediaId) ? previous : undefined;
   const cursor = galleryCursor(pages, validPrevious, locale, reading.size); const page = pages[cursor.page];
@@ -65,7 +66,7 @@ export function ExhibitGalleryPanel({ profile, selection, previous, reading, ena
   return <ViroNode ref={ref} key={selection.token} testID="ring-focused-panel" position={transform.position} rotation={transform.rotation}
     scale={[transform.scale, transform.scale, transform.scale]} opacity={enabled ? 1 : 0.35} animation={animation}>
     <ExhibitFrame variant="reader" width={ringMetrics.panelWidth + 0.025} height={ringMetrics.panelHeight + 0.025} decorations={false} />
-    <ArText testID="exhibit-gallery-heading" position={[-0.22, closing ? 0 : 0.55, 0.006]} width={0.65} height={0.08} text={t(hasNonPhotoMedia ? 'destinations.campusGallery' : 'presentation.galleryTitle')} style={style.text(4, 'left', '600')} />
+    <ArText testID="exhibit-gallery-heading" position={closing ? [0, 0, 0.006] : [-0.22, 0.55, 0.006]} width={closing ? 1.12 : 0.65} height={0.08} text={t(hasNonPhotoMedia ? 'destinations.campusGallery' : 'presentation.galleryTitle')} style={style.text(4, closing ? 'center' : 'left', '600')} />
     {!closing && <>
       <ArText testID="exhibit-photo-position" position={[0.35, 0.55, 0.006]} width={0.4} height={0.08} text={t(hasNonPhotoMedia ? 'destinations.imagePosition' : 'presentation.photoPosition', { current: photoIndex + 1, total: profile.media.length })} style={style.text(3)} />
       <BundledGalleryPage key={page.media!.id} page={page} size={reading.size} style={style} enabled={interactive} layout={exhibitGalleryLayout} animationPrefix={animationPrefix} />

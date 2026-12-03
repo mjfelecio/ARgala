@@ -57,7 +57,8 @@ it.each(destinationIds.flatMap(id => (['en', 'ja', 'ko'] as const).map(locale =>
       expect(image()).toBe(retainedImage); expect(steps++).toBeLessThan(100);
     }
     expect(compact(caption.join(''))).toContain(compact(photo.caption![locale]!.value));
-    expect(compact(caption.join(''))).toContain(compact(photo.credit));
+    const attribution = translations.t('destinationRing.imageSource', { source: photo.credit.replace(/^Source:\s*/i, '') });
+    expect(compact(caption.join(''))).toContain(compact(attribution));
     expect(action('gallery-photo-previous').props.onClick === undefined).toBe(index === 0);
     if (index < profile.media.length - 1) await press('gallery-photo-next');
   }

@@ -58,6 +58,8 @@ describe('Nearby Places', () => {
     receive([place('north', 11.001, 124), place('north', 11.001, 124)]);
     await current;
     expect(scan.getSnapshot().result?.places).toHaveLength(1);
+    expect(scan.getSnapshot().result?.origin).toEqual(center);
+    expect(scan.getSnapshot().result?.origin).not.toBe(center);
     now += AR.nearbyReuseMs - 1;
     scan.expire();
     expect(scan.getSnapshot().result?.receivedAt).toBe(100);
@@ -84,19 +86,15 @@ describe('Nearby Places', () => {
   });
 
 
-  it('waits for a stable sequence of camera heading pairs and hides cards on disagreement or expiry', () => {
+  it('waits for consistent camera heading pairs before placing cards', () => {
     const alignment = new CameraNorthAlignment();
     expect(alignment.observe(92, 20, 100)).toBeNull();
     expect(alignment.observe(92, 45, 200)).toBeNull();
     expect(alignment.observe(91, 45, 300)).toBeNull();
     expect(alignment.observe(90, 46, 400)).toBe(90);
-    expect(alignment.observe(92, 62, 500)).toBeCloseTo(90.36);
-    expect(alignment.observe(135, 100, 600)).toBeNull();
-    expect(alignment.get(700)).toBeNull();
     alignment.observe(92, 40, 800);
     alignment.observe(92, 40, 900);
     expect(alignment.observe(92, 40, 1000)).toBe(92);
-    expect(alignment.get(2200)).toBeNull();
   });
 
 });

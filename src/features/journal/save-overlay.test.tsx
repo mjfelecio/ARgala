@@ -17,6 +17,7 @@ import {JournalContext,type JournalContextValue} from './context';
 const controls=vi.hoisted(()=>({focused:true,active:true,position:{latitude:10,longitude:124},back:[] as (()=>boolean)[]}));
 vi.mock('expo-router',()=>({useIsFocused:()=>controls.focused,useLocalSearchParams:()=>({placeId:'overlay-place'}),router:{setParams:vi.fn(),navigate:vi.fn(),push:vi.fn()}}));
 vi.mock('expo-constants',()=>({default:{expoConfig:{extra:{mapsConfigured:true}}}}));
+vi.mock('@/features/auth/provider', () => ({ useAuth: () => ({ session: null }) }));
 vi.mock('@/features/settings/provider',()=>({useSettings:()=>({language:'en',activationRadiusMeters:100})}));
 vi.mock('@/lib/use-app-active',()=>({useAppActive:()=>controls.active}));
 vi.mock('@/features/location/use-device-location',()=>({useDeviceLocation:()=>({position:controls.position,accuracy:8,status:'ready',watcherStatus:'ready',watcherSample:null,retry:vi.fn()})}));

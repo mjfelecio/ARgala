@@ -4344,3 +4344,62 @@ Published the follow-up to Android Preview runtime 1.0.2 as update group
 reported a completed download for Android update
 `01a235d2-7f69-7f9b-822c-8dfce9c4e31c`. A subsequent cold launch completed
 with no further update pending. The phone was left at Lake Danao AR preparation.
+
+## Nearby stability and Guest service guidance — 2026-12-03
+
+The selected-destination and Showcase panels open their exact Google Maps
+place on tap. The scan owns its origin, bearings, lanes and approximate
+distances through the existing two-minute result lifetime. Initial alignment
+still requires stable compass and camera pairs. Once aligned, the compass
+listener stops and the current frame retains its north offset. A valid pose
+restores the panels after tracking recovers in the same frame. New scans
+retain the fresh GPS and explicit-action checks. The list is available
+before alignment and during tracking loss.
+
+Guest screens explain sign-in requirements for online Places and Routes.
+Explore opens native map labels locally and preserves external Maps links.
+Regression coverage verifies zero paid service calls from Guest actions and
+maps HTTP 401 to sign-in guidance. The Explore address renders in the
+measured compact header and is covered at larger text size in EN, JA and KO.
+
+TypeScript, zero-warning lint, 1,877 tests in 156 files, Edge checks, Android
+config, native patch verification, the Viro touch suite, the Android export and
+the whitespace check passed.
+The tests also cover retired taps, scan expiry, stable weak-signal display,
+and same-frame recovery. Android Viro multisampling remains at the renderer
+default pending the recording comparison. The test switch and measurement
+procedure are in the [field guide](ar-location-field-guide.md#compare-ar-with-android-screen-recording).
+
+[Android development build f9cf9673](https://expo.dev/accounts/mjfelecios-team/projects/argala/builds/f9cf9673-7f66-47bc-9f75-058a4f665ae9)
+finished and passed APK signature verification. It matches the Preview APK's
+package, version 1.0.2, version code 3 and signing certificate. The Preview
+APK matched the handset's installed hash and was retained for reinstall.
+The Galaxy A53 on Android 16 accepted an in-place installation and opened the
+current production-mode Metro bundle over USB. Its existing signed-in
+session remained usable. Explicit Nearby Search returned 20 live places.
+USB disconnected before the selected-place and live AR checks could finish.
+
+On reconnect, Guest Explore's search action opened the sign-in screen.
+Showcase initially failed through production-mode Metro because its lazy
+chunk loader expected a browser `location` global. Restarting Metro with
+`EXPO_NO_METRO_LAZY=1` delivered a single bundle. The same APK then opened
+the Lake Danao Showcase and created the native camera surface. The stationary
+handset did not reach tracking-ready, so recording frame times and live
+Nearby handoff were not measured in this pass.
+
+A temporary Metro fixture verified the address wraps beneath the title at
+font scale 1.1 on the Galaxy A53 and appears once at both sheet detents.
+The fixture check also caught a Guest notice using an incorrect locale key.
+The corrected notice is covered by a test that verifies the resources in
+all three languages. The temporary fixture and load logging were removed.
+The clean bundle is running over USB. A real returned address still awaits
+a signed-in handset check.
+
+### Guest action labels
+
+Explore uses shorter search and details labels. Directions and Nearby show
+a compact sign-in label while retaining the action-specific accessibility
+label. Guest Directions and Save stack when the viewport is narrow relative
+to the system font scale. The sheet regression covers this reflow in English,
+Japanese and Korean. On the Galaxy A53 at font scale 1.1, the signed-in
+Featured Directions and Save buttons still shared a single action row.

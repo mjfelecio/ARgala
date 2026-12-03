@@ -7,6 +7,7 @@ import { chapterPresentation } from './chapter-presentation';
 import { ArText } from './ar-text';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import { ViroImage, ViroNode, ViroQuad } from '@reactvision/react-viro';
+import { formatImageSource } from './image-source';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useTranslation } from 'react-i18next';
 import { paginate, readingMetrics, type ContentPage, type ReadingCursor } from './content-layout';
@@ -62,7 +63,7 @@ export function InformationPanel({ selection, content, previous, reading, enable
       try { pages = paginate(body, size, chapter.title); }
       catch { pages = paginate(t('destinationRing.contentFailed'), size); }
     }
-    return galleryPages(pages, chapter.media, locale, size, credit => t('destinationRing.imageCredit', { credit }), t('destinations.englishFallback'), chapter.presentation, undefined, isSourcedHistory);
+    return galleryPages(pages, chapter.media, locale, size, credit => formatImageSource(t, credit), t('destinations.englishFallback'), chapter.presentation, undefined, isSourcedHistory);
   }, [body, blocks, chapter.title, chapter.coverTitle, chapter.media, chapter.presentation, content.approved?.title, creditHint, language, locale, t, isSourcedHistory]);
   const pages = useMemo(() => layout(reading.size), [layout, reading.size]);
   const cursor = galleryCursor(pages, previous, locale, reading.size);
@@ -91,7 +92,7 @@ export function InformationPanel({ selection, content, previous, reading, enable
     scale={[transform.scale, transform.scale, transform.scale]} opacity={enabled ? 1 : 0.35}
     animation={animation}>
     <Frame variant="reader" width={ringMetrics.panelWidth + 0.025} height={ringMetrics.panelHeight + 0.025} decorations={Frame !== HolographicFrame && decorations} />
-    <ArText testID="ring-chapter-title" position={[0, closing ? 0 : page.kind === 'image' ? 0.49 : 0.44, 0.006]} width={1.12} height={!closing && page.kind === 'image' ? 0.07 : 0.14} text={chapter.coverTitle} style={style.text(!closing && page.kind === 'image' ? 4 : 6, 'left', '600')} />
+    <ArText testID="ring-chapter-title" position={[0, closing ? 0 : page.kind === 'image' ? 0.49 : 0.44, 0.006]} width={1.12} height={!closing && page.kind === 'image' ? 0.07 : 0.14} text={chapter.coverTitle} style={style.text(!closing && page.kind === 'image' ? 4 : 6, closing ? 'center' : 'left', '600')} />
     {!closing && <>
       {decorations && focusGlint && <HolographicGlint animationPrefix={animationPrefix} id="ring-focus-glint" width={ringMetrics.panelWidth + 0.025} height={ringMetrics.panelHeight + 0.025} active={interactive} reduced={reduced} />}
       {!isGuide && <ArText testID="ring-chapter-position" position={[-0.3, 0.555, 0.006]} width={0.52} height={0.06} text={content.id === EXHIBIT_HISTORY_ID ? visitorCopy.history : t('destinationStories.chapter', { current: ordinal, total: chapterCount })} style={style.text(3, 'left')} />}

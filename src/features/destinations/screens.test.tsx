@@ -19,14 +19,14 @@ import DestinationScreen from './destination-screen';
 import { featuredSelectionOptions } from './map-selection';
 import { DestinationContentContext } from '@/features/destination-content/context';
 
-const controls = vi.hoisted(() => ({ params: { destinationId: 'D01' } as Record<string, unknown>, language: 'en' as 'en' | 'ko' | 'ja', focused: true, active: true, back: true }));
+const controls = vi.hoisted(() => ({ params: { destinationId: 'D01' } as Record<string, unknown>, language: 'en' as 'en' | 'ko' | 'ja', focused: true, active: true, back: true, signedIn: true }));
 vi.mock('expo-router', () => ({ useLocalSearchParams: () => controls.params, useIsFocused: () => controls.focused,
   router: { push: vi.fn(), back: vi.fn(), canGoBack: () => controls.back, navigate: vi.fn(), dismissTo: vi.fn() } }));
 vi.mock('@/features/settings/provider', () => ({ useSettings: () => ({ language: controls.language }) }));
 vi.mock('@/lib/use-app-active', () => ({ useAppActive: () => controls.active }));
 vi.mock('@/features/arrival-reminders/native', () => ({ optionalNotifications: () => null, reminderNative: { available: () => false } }));
 vi.mock('@react-native-async-storage/async-storage', () => ({ default: { getItem: async () => null, setItem: async () => {} } }));
-vi.mock('@/features/auth/provider', () => ({ useAuth: () => ({ session: null, loading: false }) }));
+vi.mock('@/features/auth/provider', () => ({ useAuth: () => ({ session: controls.signedIn ? { user: { id: 'test-account' } } : null }) }));
 vi.mock('@/features/places/service', () => ({ placesService: { nearby: vi.fn(), details: vi.fn() } }));
 vi.mock('@/features/location/use-device-location', () => ({ useDeviceLocation: () => { throw new Error('Catalog must not acquire GPS'); } }));
 let client: QueryClient;
@@ -51,7 +51,7 @@ it.each(['en', 'ja', 'ko'] as const)('shows complete %s visitor guidance and the
 });
 beforeEach(async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true, __DEV__: false });
-  Object.assign(controls, { params: { destinationId: 'D01' }, language: 'en', focused: true, active: true, back: true });
+  Object.assign(controls, { params: { destinationId: 'D01' }, language: 'en', focused: true, active: true, back: true, signedIn: true });
   vi.clearAllMocks(); nativeUi.openURL.mockResolvedValue(undefined); notifyManager.setScheduler(cb => cb());
   client = new QueryClient({ defaultOptions: queryClient.getDefaultOptions() });
   translations = createInstance(); await translations.use(initReactI18next).init({ ...localizationOptions, lng: 'en', react: { useSuspense: false } });
@@ -141,14 +141,15 @@ it('opens the exact ACLC listing, where visitors can browse its campus photos', 
   expect(nativeUi.openURL).toHaveBeenCalledWith('https://www.google.com/maps/search/?api=1&query=ACLC%20College%20of%20Ormoc&query_place_id=ChIJT-SmSnzxBzMRLcvH4JvP5XI');
   expect(placesService.details).not.toHaveBeenCalled();
 });
-it.each(['en', 'ja', 'ko'])('puts %s destination choices before optional content maintenance', async locale => {
+it.each(['en', 'ja', 'ko'])('keeps %s destination choices visible without a content update action', async locale => {
   await translations.changeLanguage(locale);
-  await mount(<DestinationContentContext.Provider value={{ manifest: null, ready: true, checking: false, canCheck: true, authenticated: true, message: 'content.bundled', error: null, checkUpdates: vi.fn() }}><DestinationsScreen /></DestinationContentContext.Provider>);
+  const checkUpdates = vi.fn();
+  await mount(<DestinationContentContext.Provider value={{ manifest: null, ready: true, checking: false, canCheck: true, authenticated: true, message: 'content.bundled', error: null, checkUpdates }}><DestinationsScreen /></DestinationContentContext.Provider>);
   const copy = tree!.root.findAllByType('text').map(node => node.props.children);
-  const updates = copy.indexOf(translations.t('content.title'));
-  const destination = copy.indexOf('ACLC College of Ormoc');
-  expect(destination).toBeGreaterThan(-1);
-  expect(updates).toBeGreaterThan(destination);
+  expect(copy).toContain('ACLC College of Ormoc');
+  expect(copy).not.toContain(translations.t('content.title'));
+  expect(output()).not.toContain(translations.t('content.check'));
+  expect(checkUpdates).not.toHaveBeenCalled();
   const action = tree!.root.findAllByType('button').find(node => node.props.accessibilityLabel === 'ACLC College of Ormoc')!;
   expect(action.props.className).toContain('active:opacity-80');
   const name = action.findAllByType('text').find(node => node.props.children === 'ACLC College of Ormoc')!;

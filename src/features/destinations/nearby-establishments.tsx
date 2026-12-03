@@ -3,7 +3,7 @@ import { Image, Text, View } from 'react-native';
 import { withUniwind } from 'uniwind';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useIsFocused } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
 import { Button } from 'heroui-native/button';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useThemeColor } from 'heroui-native/hooks';
@@ -13,6 +13,7 @@ import { distanceMeters, isCoordinate } from '@/features/location/geo';
 import { ProviderAttributions } from '@/features/map/attributions';
 import { openGooglePlaceOnMap } from '@/features/places/map-navigation';
 import { useJournal } from '@/features/journal/context';
+import { useAuth } from '@/features/auth/provider';
 import type { Place } from '@/features/places/service';
 import { useSettings } from '@/features/settings/provider';
 import { edgeErrorMessageKey } from '@/lib/edge-error';
@@ -23,6 +24,7 @@ import { searchDestinationNearby, withinDestinationRadius } from './nearby';
 
 const StyledImage = withUniwind(Image);
 export function NearbyEstablishments({ destination }: { destination: Destination }) {
+  const { session } = useAuth();
   const { t } = useTranslation();
   const { language } = useSettings();
   const accent = useThemeColor('accent');
@@ -39,11 +41,11 @@ export function NearbyEstablishments({ destination }: { destination: Destination
   const nearby = useQuery({ ...options, enabled: false });
   const places = (nearby.data ?? []).filter(item => withinDestinationRadius(center, item.coordinates));
   function search() {
-    if (!center || !active || !focused || nearby.isFetching) return;
+    if (!session || !center || !active || !focused || nearby.isFetching) return;
     void client.fetchQuery(options).catch(() => {});
   }
   function select(place: Place) {
-    if (!active || !focused || navigating.current) return;
+    if (!session || !active || !focused || navigating.current) return;
     navigating.current = true;
     openGooglePlaceOnMap(client, { providerId: place.providerId, name: place.name, coordinates: place.coordinates, place, language, updatedAt: nearby.dataUpdatedAt, principalId: journal?.principalId ?? 'guest' });
   }
@@ -54,6 +56,8 @@ export function NearbyEstablishments({ destination }: { destination: Destination
     </View>
     <Text className="font-sans text-sm text-muted">{t('destinations.nearbyRadius')}</Text>
     {!center && <Text className="font-sans text-sm text-muted">{t(destination.center ? 'destinations.centerInvalid' : 'destinations.centerMissing')}</Text>}
+    {!session ? <Button variant="outline" className="h-auto min-h-12 py-3" accessibilityLabel={t('service.signInNearby')} isDisabled={!center || !active || !focused}
+      onPress={() => { if (active && focused) router.push('/sign-in'); }}><Button.Label className="shrink text-center">{t('auth.signIn')}</Button.Label></Button> : <>
     <Button variant="outline" accessibilityLabel={t('destinations.exploreNearby')} isDisabled={!center || !active || !focused || nearby.isFetching}
       accessibilityState={{ busy: nearby.isFetching }} onPress={search}><Ionicons name="search-outline" size={20} color={accent} accessible={false}/><Button.Label>{t('destinations.exploreNearby')}</Button.Label></Button>
     {nearby.isFetching && <StatusRow busy>{t('common.loading')}</StatusRow>}
@@ -72,6 +76,7 @@ export function NearbyEstablishments({ destination }: { destination: Destination
       <StyledImage source={googleMapsAttribution} accessibilityLabel="Google Maps" className="h-[18px] w-[98px]" resizeMode="contain" />
       <ProviderAttributions places={nearby.data} />
       <Text className="font-sans text-sm text-muted">{t('destinations.nearbyLimit', { count: DISCOVERY.maxResults })}</Text>
+    </>}
     </>}
   </View>;
 }

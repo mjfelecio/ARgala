@@ -1,5 +1,4 @@
 import { PassportSummary } from '@/features/journal/passport-summary';
-import { ContentUpdates } from '@/features/destination-content/updates';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
@@ -62,7 +61,6 @@ export default function DestinationsScreen() {
           </Pressable>
         </DestinationPhotoCard>;
       })}
-      <ContentUpdates />
     </ScrollView>
   </StyledSafeAreaView>;
 }

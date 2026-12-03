@@ -4,10 +4,12 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
 import { Image, ScrollView, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DestinationPhotoCard } from '@/features/destinations/destination-photo-card';
+import { FocusedStatusBar } from '@/features/navigation/focused-status-bar';
 import type { DestinationMedia } from '@/features/destinations/catalog';
 import { withUniwind } from 'uniwind';
+import { formatImageSource } from './image-source';
 
 const SafeOverlay = withUniwind(SafeAreaView);
 export function ArUtilityChrome({ children, actions, underHeader, bottom, viewportHeight, titleKey = 'destinationAr.title', title, onReturn, onExit, cover, appearance = 'camera' }: { appearance?: 'page' | 'camera'; children: React.ReactNode; cover?: DestinationMedia; actions?: React.ReactNode; underHeader?: React.ReactNode; bottom?: React.ReactNode; viewportHeight?: number; titleKey?: string; title?: string; onReturn?(): void; onExit?(): void }) {
@@ -45,11 +47,13 @@ export function ArPreparationPage({ title, cover, onBack, children }: {
   const { t } = useTranslation();
   const [failed, setFailed] = useState(false);
   const [height, setHeight] = useState(0);
-  return <SafeOverlay className="flex-1 bg-page" edges={['top', 'bottom', 'left', 'right']}>
-    <ScrollView className="flex-1" contentContainerClassName="gap-4 px-4 pt-2 pb-8">
-      <DestinationPhotoCard id="ar-preparation" source={cover?.source} containImage={cover?.kind === 'emblem'}
+  const { top } = useSafeAreaInsets();
+  return <SafeOverlay className="flex-1 bg-page" edges={['bottom', 'left', 'right']}>
+    <FocusedStatusBar style="light" />
+    <ScrollView className="flex-1" contentContainerClassName="gap-4 pb-8">
+      <DestinationPhotoCard id="ar-preparation" source={cover?.source} containImage={cover?.kind === 'emblem'} fullBleed
         failed={failed} onImageError={() => setFailed(true)}>
-        <View onLayout={event => setHeight(event.nativeEvent.layout.height)}>
+        <View style={{ paddingTop: top }} onLayout={event => setHeight(event.nativeEvent.layout.height)}>
           <View className={cover && !failed ? 'min-h-48' : 'min-h-8'} />
           <View className="relative overflow-hidden">
             {cover && !failed && cover.kind !== 'emblem' && height > 0 && <>
@@ -66,8 +70,10 @@ export function ArPreparationPage({ title, cover, onBack, children }: {
           </View>
         </View>
       </DestinationPhotoCard>
-      {cover && !failed && <Text className="font-sans text-xs text-muted">{t('destinationRing.imageCredit', { credit: cover.credit })}</Text>}
-      {children}
+      <View className="gap-4 px-4">
+        {cover && !failed && <Text className="font-sans text-xs text-muted">{formatImageSource(t, cover.credit)}</Text>}
+        {children}
+      </View>
     </ScrollView>
   </SafeOverlay>;
 }

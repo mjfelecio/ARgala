@@ -21,7 +21,7 @@ export class RingController {
     if (state === 'normal' && this.tracking !== 'normal') this.snap = true;
     this.tracking = state;
   }
-  pose(sample: PoseSample, now: number): { captured: boolean; position?: Vector3 } {
+  pose(sample: PoseSample, now: number, detailsVisible = true): { captured: boolean; position?: Vector3 } {
     if (this.tracking !== 'normal' || !validPose(sample) || !Number.isFinite(now) || now < this.sampledAt) return { captured: false };
     this.latest = { position: [...sample.position], forward: [...sample.forward] }; this.sampledAt = now;
     let captured = false;
@@ -29,6 +29,7 @@ export class RingController {
       this.basis = captureBasis(sample); if (!this.basis) return { captured: false };
       this.slots = this.buildSlots(this.entries, this.basis); captured = true;
     }
+    if (!captured && !detailsVisible) return { captured };
     if (!this.snap && now - this.publishedAt < 1000 / 30) return { captured };
     const distance = this.position ? Math.hypot(...sample.position.map((v, i) => v - this.position![i])) : Infinity;
     const alpha = this.snap || distance > 0.25 ? 1 : 1 - Math.exp(-(now - this.publishedAt) / 60);

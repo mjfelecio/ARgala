@@ -7,6 +7,7 @@ export function edgeErrorMessageKey(error: unknown) {
   switch (error.code) {
     case 'RATE_LIMITED': return 'service.rateLimited';
     case 'UNAUTHORIZED': return 'service.unauthorized';
+    case 'NETWORK_ERROR': return 'common.networkFailed';
     case 'ROUTE_UNAVAILABLE': return 'service.routeUnavailable';
     case 'UPSTREAM_ERROR':
     case 'UPSTREAM_UNAVAILABLE':

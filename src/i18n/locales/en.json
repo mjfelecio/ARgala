@@ -103,10 +103,19 @@
     "undo": "Undo",
     "undoChanges": "Undo settings changes",
     "arAudio": "AR audio",
+    "debug": "Debug",
+    "showFeaturedBoundaries": "Show featured boundaries and entrances",
+    "featuredBoundariesDescription": "Show teal AR boundaries and Directions entrance markers on the Explore map.",
+    "clearPassportStamps": "Clear Passport stamps",
+    "restorePassportStamps": "Restore saved Passport stamps",
+    "passportFilmingDescription": "Start with an empty Passport on this device for filming.",
+    "passportFilmingActive": "Filming Passport is active on this device. Restore your saved stamps when you finish.",
     "systemVoice": "System Voice",
     "soundEffects": "Sound Effects"
   },
   "map": {
+    "featuredEntrance": "Directions entrance",
+    "approximateFeaturedEntrance": "Approximate Directions entrance",
     "title": "Nearby places",
     "recenter": "Recenter",
     "camera": "Open AR",
@@ -140,9 +149,13 @@
   },
   "service": {
     "failed": "Unable to complete this request. Please try again.",
-    "unavailable": "The service is unavailable. Check your connection and try again.",
+    "unavailable": "The service is temporarily unavailable. Try again later.",
     "rateLimited": "Too many requests. Wait a minute and try again.",
-    "unauthorized": "Sign in again to continue.",
+    "unauthorized": "Sign in to continue.",
+    "signInSearch": "Sign in to search",
+    "signInDetails": "Sign in for details",
+    "signInNearby": "Sign in to find nearby places",
+    "signInDirections": "Sign in for directions",
     "routeUnavailable": "No walking route is available for this destination."
   },
   "ar": {
@@ -409,7 +422,7 @@
     "tap": "Tap to open",
     "poseRequired": "Face ahead and move the phone gently before recentering.",
     "poseRate": "Pose callbacks: {{received}}/s · position outputs: {{applied}}/s",
-    "imageCredit": "Credit: {{credit}}",
+    "imageSource": "Source: {{source}}",
     "imageFailed": "Image unavailable"
   },
   "destinationSession": {

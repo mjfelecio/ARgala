@@ -14,15 +14,15 @@ vi.mock('./holographic-assets', () => ({ holographicAssets: { glint: 108, frame:
 vi.mock('react-native-reanimated', () => ({ useReducedMotion: () => true }));
 vi.mock('@reactvision/react-viro', () => ({ ViroImage: 'image', ViroQuad: 'quad', ViroText: 'text', ViroNode: 'node', ViroAnimations: { registerAnimations: vi.fn() } }));
 const approved = (value: string) => ({ value, approvalReference: 'Synthetic test only' });
-const media = { id: 'synthetic-photo', source: 1, credit: 'Synthetic credit', rightsReference: 'Synthetic', approvalReference: 'Synthetic', alt: { en: approved('Synthetic photo alt'), ja: approved('合成画像'), ko: approved('합성 사진') }, caption: { en: approved('Synthetic caption '.repeat(10)) } };
+const media = { id: 'synthetic-photo', source: 1, credit: 'Source: Synthetic credit', rightsReference: 'Synthetic', approvalReference: 'Synthetic', alt: { en: approved('Synthetic photo alt'), ja: approved('合成画像'), ko: approved('합성 사진') }, caption: { en: approved('Synthetic caption '.repeat(10)) } };
 const content: RingContent = { id: 'history', approved: { presentation: 'photo', title: { en: approved('Synthetic title') }, body: { en: approved('Complete history text') }, media: [media] } };
 const transform = { position: [1, 2, 3] as [number, number, number], rotation: [0, 30, 0] as [number, number, number], scale: 1 };
 const selection: FocusSelection = { id: 'history', phase: 'focused', token: 1, origin: [0, 0, 0], from: transform, to: transform };
 const style: ArNativeStyle = { text: (fontSize, textAlign = 'center', fontWeight = '400') => ({ fontSize, textAlign, fontWeight, color: '#fff', fontFamily: 'test', textAlignVertical: 'center' }) };
-let tree: ReactTestRenderer; let translations: i18n; let saved: ReadingCursor | undefined; let enabled = true; let currentContent = content; const closed = vi.fn();
+let tree: ReactTestRenderer; let translations: i18n; let saved: ReadingCursor | undefined; let enabled = true; let currentContent = content; let phase: FocusSelection['phase'] = 'focused'; const closed = vi.fn();
 function Harness() {
   const [cursor, setCursor] = useState(saved); const [size, setSize] = useState<ReadingSize>('standard');
-  return <InformationPanel selection={selection} content={currentContent} previous={cursor} reading={{ size, pending: false, error: null, retry: async () => {}, change: delta => setSize(delta > 0 ? 'large' : 'small') }} enabled={enabled} decorations={false} style={style}
+  return <InformationPanel selection={{ ...selection, phase }} content={currentContent} previous={cursor} reading={{ size, pending: false, error: null, retry: async () => {}, change: delta => setSize(delta > 0 ? 'large' : 'small') }} enabled={enabled} decorations={false} style={style}
     onCursor={(_, value) => { saved = value; setCursor(value); }} onClose={closed} onComplete={() => {}} />;
 }
 const view = () => <I18nextProvider i18n={translations}><Harness /></I18nextProvider>;
@@ -32,11 +32,20 @@ async function press(id: string) { await act(async () => action(id).props.onClic
 const image = () => tree.root.findAllByType('image' as React.ElementType).find(node => node.props.testID === 'ring-gallery-image')!;
 const text = (id: string) => tree.root.findAllByType('text' as React.ElementType).find(node => node.props.testID === id)?.props.text as string | undefined;
 beforeEach(async () => {
-  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true }); saved = undefined; enabled = true; currentContent = content; closed.mockClear();
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true }); saved = undefined; enabled = true; currentContent = content; phase = 'focused'; closed.mockClear();
   translations = createInstance(); await translations.use(initReactI18next).init({ ...localizationOptions, resources: structuredClone(localizationOptions.resources), lng: 'en', react: { useSuspense: false } });
   const original = console.error; vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => { if (!String(args[0]).startsWith('react-test-renderer is deprecated')) original(...args); });
 });
 afterEach(async () => { await act(async () => tree?.unmount()); vi.restoreAllMocks(); });
+it('centers the chapter title on the collapsing native panel', async () => {
+  await mount();
+  const title = () => tree.root.findAllByType('text' as React.ElementType).find(node => node.props.testID === 'ring-chapter-title')!;
+  expect(title().props.style.textAlign).toBe('left');
+  phase = 'closing';
+  await act(async () => tree.update(view()));
+  expect(title().props.position).toEqual([0, 0, 0.006]);
+  expect(title().props.style.textAlign).toBe('center');
+});
 it('preserves text and transform, reaches bundled photos with completed-click controls, and restores the same image', async () => {
   await mount(); expect(text('ring-body')).toBeUndefined(); expect(image().props).toMatchObject({ source: 1, ignoreEventHandling: true, resizeMode: 'ScaleToFit' });
   await press('next'); expect(saved?.mediaId).toBe(media.id);
@@ -56,7 +65,7 @@ it('preserves text and transform, reaches bundled photos with completed-click co
   expect(image()).toBeUndefined(); expect(text('ring-body')).toBeDefined();
   await press('close'); expect(closed).toHaveBeenCalledOnce();
 });
-it.each(['en', 'ja', 'ko'])('uses localized %s image errors without raw native messages and retains credits and navigation', async locale => {
+it.each([['en', 'Source: Synthetic credit'], ['ja', '出典：Synthetic credit'], ['ko', '출처: Synthetic credit']])('uses localized %s image errors and retains a single source label and navigation', async (locale, attribution) => {
   await translations.changeLanguage(locale); await mount(); await press('next');
   await act(async () => image().props.onError({ nativeEvent: { error: 'PRIVATE_NATIVE_ERROR' } }));
   expect(text('ring-gallery-error')).toBe(translations.t('destinationRing.imageFailed'));
@@ -67,7 +76,9 @@ it.each(['en', 'ja', 'ko'])('uses localized %s image errors without raw native m
     if (!action('next').props.onClick) break;
     await press('next');
   }
-  expect(captions.join('').replaceAll('\n', '')).toContain('Synthetic credit');
+  const rendered = captions.join('').replace(/\s/g, '');
+  expect(rendered).toContain(attribution.replace(/\s/g, ''));
+  expect(rendered).not.toMatch(/(?:Credit:|Source:|出典：|출처:)Source:/);
   expect(action('previous').props.onClick).toBeDefined(); expect(action('close').props.onClick).toBeDefined();
 });
 it('renders ordinary text with no image slot when reviewed media are absent', async () => {

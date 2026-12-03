@@ -85,7 +85,7 @@ it.each(['tab', 'stack'] as const)('saves both draft preferences explicitly from
   await language('한국어');
   expect(i18n.language).toBe('en'); expect(boundary.setItem).not.toHaveBeenCalled();
   await save();
-  expect(boundary.setItem).toHaveBeenCalledExactlyOnceWith('argala.preferences.v1', JSON.stringify({ activationRadiusMeters: 123, language: 'ko', systemVoice: true, soundEffects: true }));
+  expect(boundary.setItem).toHaveBeenCalledExactlyOnceWith('argala.preferences.v1', JSON.stringify({ activationRadiusMeters: 123, language: 'ko', systemVoice: true, soundEffects: true, showFeaturedBoundaries: false }));
   expect(i18n.language).toBe('ko'); expect(copy()).toContain(i18n.t('common.saved'));
   await act(async () => tree!.unmount()); tree = undefined; await mount(entry);
   expect(displayedRadius()).toBe(123); expect(committed.language).toBe('ko');
@@ -276,6 +276,29 @@ async function measureSettings(viewport=600,top=1200,height=48){
  });
 }
 async function scrollSettings(y:number){await act(async()=>tree!.root.findByType('scroll' as React.ElementType).props.onScroll({nativeEvent:{contentOffset:{y},layoutMeasurement:{height:600}}}));}
+it.each(['en', 'ja', 'ko'])('saves and undoes the %s map debug switch independently of other settings', async locale => {
+  boundary.stored = JSON.stringify({ activationRadiusMeters: 123, language: locale });
+  await mount();
+  const toggle = () => tree!.root.findAllByType('button').find(node => node.props.role === 'switch' &&
+    node.props.accessibilityLabel === i18n.t('settings.showFeaturedBoundaries'))!;
+  const headings = tree!.root.findAllByType('text').map(node => node.props.children);
+  expect(headings).toContain(i18n.t('settings.debug'));
+  expect(headings.indexOf(i18n.t('settings.about'))).toBeGreaterThan(headings.indexOf(i18n.t('settings.debug')));
+  expect(toggle().props.accessibilityState.checked).toBe(false);
+  await measureSettings();
+  await act(async () => toggle().props.onPress());
+  expect(committed.showFeaturedBoundaries).toBe(false);
+  await act(async () => button('settings.undoChanges').props.onPress());
+  expect(toggle().props.accessibilityState.checked).toBe(false);
+  expect(boundary.setItem).not.toHaveBeenCalled();
+  await act(async () => toggle().props.onPress());
+  await act(async () => sticky().findAllByType('button').find(node => node.props.accessibilityLabel === i18n.t('common.save'))!.props.onPress());
+  expect(committed.showFeaturedBoundaries).toBe(true);
+  await act(async () => committed.save({ activationRadiusMeters: 200, language: committed.language }));
+  await act(async () => tree!.unmount()); tree = undefined; await mount();
+  expect(toggle().props.accessibilityState.checked).toBe(true);
+  expect(displayedRadius()).toBe(200);
+});
 it('shows sticky Save/Undo only for dirty drafts while the regular Save is offscreen, including scrolling in both directions',async()=>{
  await mount();await measureSettings();expect(sticky()).toBeUndefined();
  await radius('500');expect(sticky()).toBeDefined();
@@ -325,20 +348,21 @@ it.each(['en','ja','ko'])('localizes sticky actions in %s and recomputes visibil
  await measureSettings(600,900);expect(sticky()).toBeDefined();
  boundary.focused=false;await redraw();expect(sticky()).toBeUndefined();
 });
-it.each(['en', 'ja', 'ko'])('saves independent %s sound drafts with explicit Save, Undo and reopening', async locale => {
-  boundary.stored = JSON.stringify({ activationRadiusMeters: 123, language: locale }); await mount('stack');
+it.each(['en', 'ja', 'ko'])('shows only %s sound effects and preserves the stored voice preference', async locale => {
+  boundary.stored = JSON.stringify({ activationRadiusMeters: 123, language: locale, systemVoice: false }); await mount('stack');
   const toggle = (key: string) => tree!.root.findAll(node => node.props.role === 'switch' && node.type === 'button' && node.props.accessibilityLabel === i18n.t(key))[0];
-  expect(toggle('settings.systemVoice').props.accessibilityState.checked).toBe(true);
-  await act(async () => toggle('settings.systemVoice').props.onPress());
-  expect(committed.systemVoice).toBe(true); expect(boundary.setItem).not.toHaveBeenCalled();
-  await save(); expect(committed).toMatchObject({ systemVoice: false, soundEffects: true, activationRadiusMeters: 123, language: locale });
+  expect(toggle('settings.systemVoice')).toBeUndefined();
+  expect(copy()).not.toContain(i18n.t('settings.systemVoice'));
+  await act(async () => toggle('settings.soundEffects').props.onPress());
+  expect(committed.soundEffects).toBe(true); expect(boundary.setItem).not.toHaveBeenCalled();
+  await save(); expect(committed).toMatchObject({ systemVoice: false, soundEffects: false, activationRadiusMeters: 123, language: locale });
   await act(async () => toggle('settings.soundEffects').props.onPress());
   const scroll = tree!.root.findByType('scroll' as React.ElementType);
   await act(async () => { scroll.props.onLayout({ nativeEvent: { layout: { height: 400 } } }); tree!.root.findByProps({ testID: 'settings-save-action' }).props.onLayout({ nativeEvent: { layout: { y: 1000, height: 48 } } }); });
   await act(async () => button('settings.undoChanges').props.onPress());
-  expect(toggle('settings.soundEffects').props.accessibilityState.checked).toBe(true);
+  expect(toggle('settings.soundEffects').props.accessibilityState.checked).toBe(false);
   await act(async () => tree!.unmount()); tree = undefined; await mount('stack');
-  expect(committed).toMatchObject({ systemVoice: false, soundEffects: true });
+  expect(committed).toMatchObject({ systemVoice: false, soundEffects: false });
 });
 it('preserves explicit audio opt-outs when a caller saves only language and radius', async () => {
   boundary.stored = JSON.stringify({ activationRadiusMeters: 123, language: 'en', systemVoice: false, soundEffects: false }); await mount();

@@ -27,11 +27,11 @@ export type HomePlaceSheetProps = {
   featured?: boolean; selectionName?: string; canLoadDetails?: boolean; extraStatus?: ReactNode; onCompactHeight?(height: number): void;
   saveAction?: ReactNode; selectionSummary?: string; selectionMedia?: ReactNode; locationStatus?: ReactNode; mapLoading?: boolean;
   attributions: ReactNode; onRetrySearch(): void; onClosePlace(): void; onDetails(): void;
-  onViewDetails?(): void; onDirections(): void; onOpenGoogle?(): void; onMeasuredHeight(height: number): void;
+  onViewDetails?(): void; onDirections(): void; onOpenGoogle?(): void; onSignIn?(): void; onMeasuredHeight(height: number): void;
   animatedPosition?: SharedValue<number>;
   onSettledHeight?(height: number): void; maxHeight?: number; containerHeight?: number;
 };
-export function HomePlaceSheet({ geometry, state, selectedPlace: place, selectionName, hasSelection, featured, canLoadDetails, extraStatus, onCompactHeight, canRequest, resultCount, errorKey, detailsLoading, detailsLoaded, saveAction, selectionSummary, selectionMedia, locationStatus, mapLoading, attributions, onRetrySearch, onClosePlace, onDetails, onViewDetails, onDirections, onOpenGoogle, onMeasuredHeight, onSettledHeight, maxHeight, containerHeight, animatedPosition }: HomePlaceSheetProps) {
+export function HomePlaceSheet({ geometry, state, selectedPlace: place, selectionName, hasSelection, featured, canLoadDetails, extraStatus, onCompactHeight, canRequest, resultCount, errorKey, detailsLoading, detailsLoaded, saveAction, selectionSummary, selectionMedia, locationStatus, mapLoading, attributions, onRetrySearch, onClosePlace, onDetails, onViewDetails, onDirections, onOpenGoogle, onSignIn, onMeasuredHeight, onSettledHeight, maxHeight, containerHeight, animatedPosition }: HomePlaceSheetProps) {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
   const [settledIndex, setSettledIndex] = useState(0);
@@ -80,9 +80,16 @@ export function HomePlaceSheet({ geometry, state, selectedPlace: place, selectio
     const { header, actions } = compactParts.current;
     if (header && (!hasSelection || actions)) onCompactHeight?.(header + (hasSelection ? actions + 12 : 0) + 24 + 24);
   }
-  const creditsOnly = Boolean(attributions && !selectionMedia && !place?.address && !place?.description);
+  const creditsOnly = Boolean(attributions && !selectionMedia && !place?.description);
   const busy = state === 'loading';
   const canLoad = canLoadDetails ?? canRequest;
+  const stackGuestActions = !!onSignIn && window.width < 320 * Math.max(1, window.fontScale);
+  const directionLabel = t(onSignIn ? 'service.signInDirections' : 'placeDetails.directions');
+  const detailsLabel = t(onSignIn ? 'service.signInDetails' : 'exploreCleanup.loadDetails');
+  const loadDetails = !detailsLoaded && <Button variant="outline" className="h-auto min-h-12 py-3" accessibilityLabel={detailsLabel} onPress={onSignIn ?? onDetails}
+    isDisabled={!canLoad || detailsLoading} accessibilityState={{ busy: !!detailsLoading, disabled: !canLoad || !!detailsLoading }}>
+    <Button.Label className="shrink text-center">{detailsLabel}</Button.Label>
+  </Button>;
   // Keep native opening pending until the handle is measured. In 5.2.14,
   // disabling mount animation can discard opening before layout is ready.
   return <BottomSheet ref={sheet} containerLayoutState={containerLayoutState} snapPoints={snapPoints}
@@ -94,7 +101,10 @@ export function HomePlaceSheet({ geometry, state, selectedPlace: place, selectio
       <View testID="home-place-header" className="gap-3" onLayout={event => measureCompact('header', event.nativeEvent.layout.height)}>
         {featured && <View className="self-start rounded-pill bg-mint px-3 py-1"><Text className="font-sans text-xs font-ui-semibold text-brand-strong">{t('exploreCleanup.featuredBadge')}</Text></View>}
         <View className="flex-row items-start gap-1">
-          <Text accessibilityRole="header" className="min-w-0 flex-1 font-sans text-section font-ui-bold text-brand-strong">{hasSelection ? place?.name ?? selectionName ?? t('exploreCleanup.selectedPlace') : t('map.title')}</Text>
+          <View className="min-w-0 flex-1 gap-1">
+            <Text accessibilityRole="header" className="font-sans text-section font-ui-bold text-brand-strong">{hasSelection ? place?.name ?? selectionName ?? t('exploreCleanup.selectedPlace') : t('map.title')}</Text>
+            {hasSelection && !!place?.address && <Text className="font-sans text-sm text-muted">{place.address}</Text>}
+          </View>
           {hasSelection && <Button isIconOnly variant="ghost" className="size-12" accessibilityLabel={t('map.closePlace')} onPress={onClosePlace}><Ionicons name="close-outline" size={22} color={ink} accessible={false} /></Button>}
           <Button isIconOnly variant="ghost" className="size-12" accessibilityLabel={t(creditsOnly ? (expanded ? 'map.hideCredits' : 'map.showCredits') : (expanded ? 'map.collapse' : 'map.expand'))} accessibilityState={{ expanded }}
             onPress={() => { const next = !expanded; setExpanded(next); sheet.current?.snapToIndex(next ? snapPoints.length - 1 : 0); }}>
@@ -103,7 +113,7 @@ export function HomePlaceSheet({ geometry, state, selectedPlace: place, selectio
         </View>
         {locationStatus}
         {mapLoading && <Message busy>{t('map.loading')}</Message>}
-        {state === 'unsearched' && <Message>{t('map.start')}</Message>}
+        {state === 'unsearched' && <Message>{t(onSignIn ? 'journal.guestNote' : 'map.start')}</Message>}
         {state === 'loading' && <Message busy>{t('map.searching')}</Message>}
         {state === 'empty' && <Message>{t('map.empty')}</Message>}
         {state === 'results' && <Chip variant="secondary"><Chip.Label>{t('map.results', { count: resultCount })}</Chip.Label></Chip>}
@@ -116,14 +126,19 @@ export function HomePlaceSheet({ geometry, state, selectedPlace: place, selectio
         {expanded && selectionMedia}
         <View testID="home-place-actions" className="gap-3" onLayout={event => measureCompact('actions', event.nativeEvent.layout.height)}>
           {onOpenGoogle && <Button variant="primary" className="h-auto min-h-12 w-full py-3" accessibilityLabel={t('map.openGoogle')} onPress={onOpenGoogle}><Button.Label className="shrink text-center">{t('map.openGoogle')}</Button.Label></Button>}
-          <View className="flex-row flex-wrap items-start gap-2">
-            <Button variant="outline" className="h-auto min-h-12 min-w-28 flex-1 py-3" accessibilityLabel={t('placeDetails.directions')} onPress={onDirections} isDisabled={!canRequest} accessibilityState={{ disabled: !canRequest }}><Ionicons name="navigate-outline" size={20} color={ink} accessible={false} /><Button.Label className="shrink text-center">{t('placeDetails.directions')}</Button.Label></Button>
-            {saveAction && <View className="min-w-28 flex-1">{saveAction}</View>}
+          <View testID="home-place-secondary-actions" className={stackGuestActions ? 'gap-2' : 'flex-row flex-wrap items-start gap-2'}>
+            <Button variant="outline" className={`h-auto min-h-12 py-3 ${stackGuestActions ? 'w-full' : 'min-w-28 flex-1'}`}
+              accessibilityLabel={directionLabel} onPress={onSignIn ?? onDirections} isDisabled={!canRequest} accessibilityState={{ disabled: !canRequest }}>
+              <Ionicons name="navigate-outline" size={20} color={ink} accessible={false} />
+              <Button.Label className="shrink text-center">{onSignIn ? t('auth.signIn') : directionLabel}</Button.Label>
+            </Button>
+            {saveAction && <View className={stackGuestActions ? 'w-full' : 'min-w-28 flex-1'}>{saveAction}</View>}
           </View>
+          {onSignIn && loadDetails}
         </View>
         {featured && onViewDetails && <Button variant="ghost" accessibilityLabel={t('placeDetails.view')} onPress={onViewDetails}><Button.Label className="shrink text-center">{t('exploreCleanup.viewDestination')}</Button.Label><Ionicons name="chevron-forward" size={18} color={ink} accessible={false} /></Button>}
-        {expanded && <>{place?.address && <Text className="font-sans text-sm text-muted">{place.address}</Text>}{place?.description && <Text className="font-sans text-sm text-muted">{place.description}</Text>}</>}
-        {!detailsLoaded && <Button variant="outline" accessibilityLabel={t('exploreCleanup.loadDetails')} onPress={onDetails} isDisabled={!canLoad || detailsLoading} accessibilityState={{ busy: !!detailsLoading, disabled: !canLoad || !!detailsLoading }}><Button.Label>{t('exploreCleanup.loadDetails')}</Button.Label></Button>}
+        {expanded && place?.description && <Text className="font-sans text-sm text-muted">{place.description}</Text>}
+        {!onSignIn && loadDetails}
       </>}
       {extraStatus}
       {expanded && !creditsOnly && <Text className="font-sans text-xs font-ui-medium text-muted">{t('map.limit', { count: DISCOVERY.maxResults, meters: DISCOVERY.radiusMeters })}</Text>}

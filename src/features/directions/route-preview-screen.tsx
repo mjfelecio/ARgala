@@ -36,6 +36,8 @@ import { FocusedStatusBar } from '@/features/navigation/focused-status-bar';
 import { useSharedValue } from 'react-native-reanimated';
 import { destinationIdForRoutePlace } from '@/features/destinations/routing';
 import { useWalkingNavigation } from './use-walking-navigation';
+import { useAuth } from '@/features/auth/provider';
+import { Action, Notice, Screen } from '@/ui/shared';
 import type { Coordinate } from '@/features/location/geo';
 
 const StyledSafeAreaView = withUniwind(SafeAreaView);
@@ -55,7 +57,13 @@ function RoutePreviewPrimary({ expanded, onHeight, children }: { expanded: boole
   }}>{children}</View>;
 }
 export default function RoutePreviewScreen() {
+  const { session } = useAuth();
+  const { t } = useTranslation();
   const { token } = useLocalSearchParams();
+  if (!session) return <Screen>
+    <Notice>{t('service.signInDirections')}</Notice>
+    <Action title={t('auth.signIn')} onPress={() => router.push('/sign-in')} />
+  </Screen>;
   // Different URL intents have independent leases and native map readiness.
   return <Preview key={typeof token === 'string' ? token : ''} token={token} />;
 }

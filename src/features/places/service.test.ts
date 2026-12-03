@@ -5,7 +5,10 @@ import { getPlaceDetails } from '../../../supabase/functions/_shared/places';
 import { placesService } from './service';
 
 const invoke = vi.hoisted(() => vi.fn());
-vi.mock('@/lib/supabase', () => ({ getSupabase: () => ({ functions: { invoke } }) }));
+vi.mock('@/lib/supabase', () => ({ getSupabase: () => ({
+  auth: { getSession: async () => ({ data: { session: { access_token: 'test' } }, error: null }) },
+  functions: { invoke },
+}) }));
 const consume = vi.fn(async () => true);
 const fetcher = vi.fn<typeof fetch>();
 function connect(providerId: string) {
@@ -13,11 +16,11 @@ function connect(providerId: string) {
     authenticate: async () => 'test-user', consume,
   });
   fetcher.mockImplementation(async () => Response.json({ id: providerId, displayName: { text: 'Synthetic place' }, location: { latitude: 0, longitude: 0 } }));
-  invoke.mockImplementation(async (_name, { body }) => {
+  invoke.mockImplementation(async (_name, { body, headers }) => {
     const response = await endpoint(new Request('https://example.com/place-details', {
-      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer test' }, body: JSON.stringify(body),
+      method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body),
     }));
-    return response.ok ? { data: await response.json(), error: null } : { data: null, error: { context: response } };
+    return response.ok ? { data: await response.json(), error: null, response } : { data: null, error: new Error(), response };
   });
 }
 beforeEach(() => { invoke.mockReset(); consume.mockClear(); fetcher.mockReset(); });
@@ -27,7 +30,7 @@ it.each([513, 1000, 4063])('passes a %i-character Place ID unchanged from client
   connect(providerId);
   const result = await placesService.details(providerId, 'ja');
   expect(result.providerId).toBe(providerId);
-  expect(invoke).toHaveBeenCalledWith('place-details', { body: { providerId, language: 'ja' } });
+  expect(invoke).toHaveBeenCalledWith('place-details', { body: { providerId, language: 'ja' }, headers: { Authorization: 'Bearer test' } });
   expect(fetcher.mock.calls[0][0]).toBe(`https://places.googleapis.com/v1/places/${providerId}?languageCode=ja`);
   expect(consume).toHaveBeenCalledTimes(1);
   if (length === 4063) expect(new TextEncoder().encode(JSON.stringify({ providerId, language: 'ja' })).byteLength).toBe(4096);

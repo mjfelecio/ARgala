@@ -208,7 +208,7 @@ function RingScene({ presentation: requestedPresentation, onReady, onTracking, o
   function pose(sample: PoseSample) {
     nearbyPose.current?.(sample);
     counts.current.received++;
-    const update = controller.pose(sample, performance.now());
+    const update = controller.pose(sample, performance.now(), detailsVisibleRef.current);
     if (update.position) {
       if (update.captured) {
         // Restore logical focus only after this frame supplies its own valid pose.
@@ -292,9 +292,9 @@ function RingScene({ presentation: requestedPresentation, onReady, onTracking, o
     <ViroNode testID="ring-native-frame" position={[0, 0, 0]}>
       {viewMode && onViewComplete ? <>
         <ArViewLayer view="details" state={viewMode} interactive={interactive} onComplete={onViewComplete}>{detailsContent}</ArViewLayer>
-        {viewMode.view === 'nearby' && <ArViewLayer view="nearby" state={viewMode} interactive={canUseNearby} onComplete={onViewComplete}>
-          {nearbyContent && <NearbyViroLayer key={nearbyContent.resultId} content={nearbyContent} tracking={tracking === 'normal'} interactive={canUseNearby} animateArrival={viewMode.phase === 'ready'} registerPose={registerNearbyPose} style={style} />}
-        </ArViewLayer>}
+        <ArViewLayer view="nearby" state={viewMode} interactive={canUseNearby} onComplete={onViewComplete}>
+          {nearbyContent && <NearbyViroLayer content={nearbyContent} tracking={tracking === 'normal'} interactive={canUseNearby} animateArrival={viewMode.phase === 'ready'} registerPose={registerNearbyPose} style={style} />}
+        </ArViewLayer>
       </> : detailsContent}
     </ViroNode>
   </ViroARScene>;
@@ -305,6 +305,9 @@ function RingEntry() {
   return <DestinationRingScene {...props} />;
 }
 const initialScene = { scene: RingEntry };
+const msaa = process.env.EXPO_PUBLIC_AR_MSAA;
+// Omit the prop in normal builds so the native initializer chooses its default.
+const rendererExperiment = msaa === '0' || msaa === '1' ? { multisamplingEnabled: msaa === '1' } : {};
 export function DestinationRingSceneHost(props: Props) {
   const navigator = useRef<ViroARSceneNavigator | null>(null);
   const restrictedExhibit = props.restrictCapture || props.presentation?.stage?.profile.destinationId === 'D10';
@@ -325,5 +328,6 @@ export function DestinationRingSceneHost(props: Props) {
     onControls?.(controls ? { ...controls, capture: !restrictedExhibit && !controls.captureRestricted ? capture : undefined } : null);
   }, [onControls, capture, restrictedExhibit]);
   return <RingContext.Provider value={{ ...props, onControls: acceptControls }}><ViroARSceneNavigator ref={navigator} initialScene={initialScene} provider="none" frontCameraEnabled={false}
-    hdrEnabled={false} pbrEnabled={false} bloomEnabled={false} shadowsEnabled={false} depthEnabled={false} occlusionMode="disabled" style={{ flex: 1 }} /></RingContext.Provider>;
+    hdrEnabled={false} pbrEnabled={false} bloomEnabled={false} shadowsEnabled={false} depthEnabled={false} occlusionMode="disabled"
+    {...rendererExperiment} style={{ flex: 1 }} /></RingContext.Provider>;
 }

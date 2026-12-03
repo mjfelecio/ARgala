@@ -37,12 +37,10 @@ leave headroom. The transport checks declared length and decoded stream bytes,
 rejects redirects, bounds the complete operation to 15 seconds and captures the
 request account's bearer. No service-role key enters the app.
 
-Featured Destinations has an explicit Check for updates action. Loading, focus,
-reconnection, language changes and query invalidation never download content or
-call Google. Guests use the bundle and previously downloaded approved text, with
-sign-in guidance for downloads. Errors retain usable prior content and localized
-Retry guidance. The update status is technical content availability, not a claim
-that all ten destinations have approved text.
+Featured Destinations no longer exposes the manual download action. The app
+loads the bundle and any previously downloaded approved text from device storage.
+Publishing a new artifact requires a client delivery entry point before it can
+reach this version's users.
 
 One project-scoped AsyncStorage value holds only validated curated text and its
 publication metadata. Invalid/unknown-version cache falls back to the bundle;

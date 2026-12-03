@@ -70,6 +70,40 @@ it('preserves long names, hides absent fields and expands only by an actual acti
  await press('map.closePlace'); expect(props.onClosePlace).toHaveBeenCalledOnce();
  expect(props.onDetails).not.toHaveBeenCalled();
 });
+it.each(['en', 'ja', 'ko'])('includes the address in the measured compact header in %s', async language => {
+ await translations.changeLanguage(language);
+ nativeUi.fontScale = 1.5;
+ const address = 'A long address 日本語 한국어 '.repeat(5);
+ props.state = 'selected'; props.hasSelection = true; props.selectedPlace = { ...place, address };
+ props.onCompactHeight = vi.fn();
+ await render();
+ const header = tree.root.findByProps({ testID: 'home-place-header' });
+ expect(header.findAllByType('text').find(node => node.props.children === address)?.props.numberOfLines).toBeUndefined();
+ expect(header.findAllByType('text').filter(node => node.props.children === address)).toHaveLength(1);
+ await act(async () => { header.props.onLayout({ nativeEvent: { layout: { height: 140 } } });
+   tree.root.findByProps({ testID: 'home-place-actions' }).props.onLayout({ nativeEvent: { layout: { height: 120 } } }); });
+ expect(props.onCompactHeight).toHaveBeenLastCalledWith(320);
+ await press('map.expand');
+ expect(tree.root.findAllByType('text').filter(node => node.props.children === address)).toHaveLength(1);
+ expect(props.onDetails).not.toHaveBeenCalled();
+});
+it.each(['en', 'ja', 'ko'])('keeps Guest directions concise and stacks the actions at larger text sizes in %s', async language => {
+ await translations.changeLanguage(language);
+ props.state = 'selected'; props.hasSelection = true; props.selectedPlace = place;
+ props.onSignIn = vi.fn();
+ props.saveAction = React.createElement('text', null, 'Save');
+ await render();
+ const actions = () => tree.root.findByProps({ testID: 'home-place-secondary-actions' });
+ expect(actions().props.className).toContain('flex-row');
+ const directions = actions().findAllByType('button').find(node => node.props.accessibilityLabel === translations.t('service.signInDirections'))!;
+ expect(directions.findAllByType('text').some(node => node.props.children === translations.t('auth.signIn'))).toBe(true);
+ nativeUi.fontScale = 1.5;
+ await act(async () => tree.update(React.createElement(I18nextProvider, { i18n: translations }, withHeroUI(React.createElement(HomePlaceSheet, props)))));
+ expect(actions().props.className).not.toContain('flex-row');
+ await press('service.signInDirections');
+ expect(props.onSignIn).toHaveBeenCalledOnce();
+ expect(props.onDirections).not.toHaveBeenCalled();
+});
 it('translates an error key at render time, supports retry and reports measured height', async () => {
  props.state='failed'; props.errorKey='service.rateLimited'; await render();
  expect(content()).toContain(translations.t('service.rateLimited'));

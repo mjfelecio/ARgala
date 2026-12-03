@@ -18,7 +18,12 @@ export function SettingsProvider({ children }: PropsWithChildren) {
     return () => { alive = false; };
   }, []);
   async function save(value: PreferencesInput) {
-    const next = preferencesSchema.parse({ ...value, systemVoice: value.systemVoice ?? preferences.systemVoice, soundEffects: value.soundEffects ?? preferences.soundEffects });
+    const next = preferencesSchema.parse({
+      ...value,
+      systemVoice: value.systemVoice ?? preferences.systemVoice,
+      soundEffects: value.soundEffects ?? preferences.soundEffects,
+      showFeaturedBoundaries: value.showFeaturedBoundaries ?? preferences.showFeaturedBoundaries,
+    });
     if (saving.current) throw new Error('A settings save is already in progress.');
     saving.current = true;
     try { await AsyncStorage.setItem(storageKey, JSON.stringify(next)); await i18n.changeLanguage(next.language); setPreferences(next); setStorageError(null); }

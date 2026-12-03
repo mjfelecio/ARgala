@@ -30,7 +30,8 @@ import { ArPhotoControls } from '@/features/ar-photo/ar-photo-controls';
 import type { NativeCapture } from '@/features/ar-photo/types';
 import { advanceView, arViewDuration, defaultArView, requestView, settleInterruptedView, type ArView, type ArViewPhase } from './ar-view-mode';
 import { useNearbyMode } from './use-nearby-mode';
-import type { Coordinate } from '@/features/location/geo';
+import { useOpenProviderLink } from '@/features/map/attributions';
+import { googleMapsPlaceUrl } from '@/features/places/maps-url';
 import type { NearbyHeadingStatus } from './nearby-mode';
 import { NearbyControls, NearbyResults } from './nearby-controls';
 
@@ -46,10 +47,11 @@ export function DestinationArSessionExperience({ sceneLoader, introductionMemory
   const audition = identity.provenance === 'development' && isViroSpikeEnabled() ? audioManifest : undefined;
   const reading = useReadingSize(); const introduction = useArIntroduction(identity, introductionMemory); const reduced = useReducedMotion();
   const [previewEntrance, setPreviewEntrance] = useState(false);
-  const [results, setResults] = useState<{ origin: Coordinate | null; selection?: { placeId: string; resultId: number } } | null>(null);
-  const closeResults = useCallback(() => setResults(null), []);
+  const [resultsOpen, setResultsOpen] = useState(false);
+  const closeResults = useCallback(() => setResultsOpen(false), []);
+  const openLink = useOpenProviderLink();
   const variant = introVariant({ ready: true, established: false, seen: introduction.seen && !previewEntrance, reduced });
-  const lifecycle = useArSession({ identity, tileIds: content.map(item => item.id), galleryMediaIds, running: focused && active && !results, transitionReady,
+  const lifecycle = useArSession({ identity, tileIds: content.map(item => item.id), galleryMediaIds, running: focused && active && !resultsOpen, transitionReady,
     entryReady, measured: scene.width > 0 && scene.height > 0 && NativeRing !== null && introduction.loaded, freshEligible, onEstablished, reveal: true, revealDurationMs: introDuration(variant) });
   const { startup, session, close } = lifecycle;
   const startupVoice = useRef<string | null>(null);
@@ -92,26 +94,25 @@ export function DestinationArSessionExperience({ sceneLoader, introductionMemory
   const detailsView = !nearbyView && viewMode.phase === 'ready';
   const inNearby = startup.mountScene && session.established && focused && active && !help && nearbyView;
   const browsingNearby = inNearby && viewMode.phase === 'ready';
-  const nearby = useNearbyMode(inNearby && signedIn, readyView && browsingNearby, language);
+  const nearby = useNearbyMode(inNearby && signedIn && !resultsOpen, readyView && browsingNearby && !resultsOpen, language);
   if (!readyView && viewMode.phase !== 'ready') setViewMode(settleInterruptedView(viewMode));
-  if (heading !== 'weak' && (!readyView || !nearbyView || !nearby.result)) setHeading('weak');
   const showResults = () => {
     if (!browsingNearby || !nearby.result || !nearby.isResultCurrent(nearby.result)) return;
-    setResults(current => current ?? { origin: nearby.position });
+    setResultsOpen(true);
   };
-  const nearbySelection = useRef<((id: string) => void) | null>(null);
+  const nearbySelection = useRef<((resultId: number, id: string) => void) | null>(null);
   useLayoutEffect(() => {
-    if (readyView && browsingNearby && !results && heading === 'ready') {
-      nearbySelection.current = id => {
+    if (signedIn && readyView && browsingNearby && !resultsOpen) {
+      nearbySelection.current = (resultId, id) => {
         const result = nearby.result;
-        if (!result || !nearby.isResultCurrent(result)) return;
-        if (!result.places.some(item => item.providerId === id)) return;
-        setResults(current => current ?? { origin: nearby.position, selection: { placeId: id, resultId: result.id } });
+        if (result?.id !== resultId || !nearby.isResultCurrent(result)) return;
+        const place = result.places.find(item => item.providerId === id);
+        if (place) openLink(googleMapsPlaceUrl(place));
       };
     }
     return () => { nearbySelection.current = null; };
   });
-  const selectNearbyPlace = useCallback((id: string) => nearbySelection.current?.(id), []);
+  const selectNearbyPlace = useCallback((resultId: number, id: string) => nearbySelection.current?.(resultId, id), []);
   const viewOwner = useRef(false);
   useLayoutEffect(() => {
     viewOwner.current = readyView;
@@ -130,22 +131,20 @@ export function DestinationArSessionExperience({ sceneLoader, introductionMemory
   const revealing = session.phase === 'reveal' || session.phase === 'limited' && session.revealedCount < content.length;
   const showLiveGuidance = session.phase === 'limited' || revealing || poseRequired || help;
   const preparing = !startup.mountScene && !session.established;
-  if (results) return <NearbyResults nearby={nearby} origin={results.origin}
-    selectedPlaceId={results.selection?.resultId === nearby.result?.id ? results.selection?.placeId : undefined}
-    interactive={focused && active} onClose={closeResults} />;
+  if (resultsOpen) return <NearbyResults nearby={nearby} interactive={focused && active && signedIn} onClose={closeResults} />;
   if (startup.errorCode === 'unsupported' && unsupportedFallback && focused && active) return <>{unsupportedFallback}</>;
   return <View testID="destination-ar-scene" className={preparing ? 'flex-1 bg-page' : 'flex-1 bg-ink'} onLayout={event => {
     const { width, height } = event.nativeEvent.layout;
     if (width > 0 && height > 0) setScene(previous => previous.width === width && previous.height === height ? previous : { width, height });
   }}>
-    <FocusedStatusBar style={preparing ? 'dark' : 'light'} />
+    {!preparing && <FocusedStatusBar style="light" />}
     {startup.mountScene && NativeRing && <View style={{ position: 'absolute', top: 0, left: 0, width: scene.width, height: scene.height }}>
       <SceneBoundary key={startup.attempt} onFailure={startup.onFailure}>
         <NativeRing onReady={startup.onReady} onTracking={lifecycle.onTracking} onControls={acceptControls} onRecenterResult={recenterResult}
           claimStartupVoice={identity.provenance === 'development' ? undefined : claimStartupVoice}
           restrictCapture={identity.destinationId === 'D10'}
           viewMode={supportsViews ? viewMode : undefined} onViewComplete={completeView}
-          nearbyContent={nearbyView ? { enabled: inNearby && signedIn, resultId: nearby.result?.places.length ? nearby.result.id : null, cards: nearby.cards, fix: nearby.fix, onHeading: setHeading, onSelectPlace: selectNearbyPlace } : undefined}
+          nearbyContent={supportsViews ? { enabled: inNearby && signedIn, result: nearby.result, cards: nearby.cards, onHeading: setHeading, onSelectPlace: selectNearbyPlace } : undefined}
           onMetrics={help && identity.provenance === 'development' ? setMetrics : undefined} reading={reading} content={content} initialProgress={session.progress} onProgress={lifecycle.onProgress}
           audioPreferences={audioPreferences} audioManifest={audition} firstVisit={!introduction.seen || previewEntrance && identity.provenance === 'development'}
           visibleTileCount={session.phase === 'reveal' ? Infinity : session.revealedCount} deployment={session.phase === 'reveal' ? variant : undefined} interactive={exploring && !help} effectsEnabled={!help} />
