@@ -2,6 +2,7 @@ import content from '../destination-ar/featured-presentation-content.json';
 import aclcHandoff from '../../../docs/content/final-handoff-2026-11-19/destination-D10.json';
 import { presentationPhotoAssets } from '../destination-ar/featured-presentation-media-assets';
 import { aclcDirectionsEntrance, aclcDisplayPoint, aclcLocationReference } from './aclc-locations';
+import { danaoDirectionsEntrance } from './danao-location';
 
 const baselineReference = 'Owner-supplied college presentation content 2026-11-13-presentation-v1; docs/content/presentation-2026-11-13/INTEGRATE.md';
 const handoffReference = 'Owner-approved final content handoff 2026-11-19 for the nonpublished school project';
@@ -13,6 +14,7 @@ const locationReference = 'Owner local access confirmation, 2026-11-13; docs/con
  * rights nor GPS authority. */
 export const presentationCatalog = content.destinations.map(destination => {
   const isAclc = destination.id === 'D10';
+  const isDanao = destination.id === 'D01';
   const reference = isAclc ? schoolExhibitReference : baselineReference;
   const chapterReference = isAclc ? handoffReference : reference;
   const value = <T,>(item: T, referenceForValue = reference) => ({ value: item, approvalReference: referenceForValue });
@@ -37,8 +39,8 @@ export const presentationCatalog = content.destinations.map(destination => {
     localizedNames: translated(destination.name), coverMediaId: destination.coverMediaId, media,
     center: isAclc ? aclcDisplayPoint : destination.location.center ?? undefined,
     centerApprovalReference: isAclc ? aclcLocationReference : locationReference,
-    routeEntrance: isAclc ? aclcDirectionsEntrance : destination.location.routeEntrance ?? undefined,
-    routeEntranceApprovalReference: isAclc ? aclcLocationReference : locationReference,
+    routeEntrance: isAclc ? aclcDirectionsEntrance : isDanao ? danaoDirectionsEntrance.point : destination.location.routeEntrance ?? undefined,
+    routeEntranceApprovalReference: isAclc ? aclcLocationReference : isDanao ? danaoDirectionsEntrance.approvalReference : locationReference,
     copy: {
       en: { overview: value(destination.summary.en), highlights: value(destination.visitorGuide.en.activities) },
       ja: { overview: value(destination.summary.ja), highlights: value(destination.visitorGuide.ja.activities) },

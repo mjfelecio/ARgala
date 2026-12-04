@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { distanceMeters, type Coordinate } from '@/features/location/geo';
 import { destinationIds, type DestinationId } from './catalog';
+import { danaoGeofenceRevision } from './danao-location';
 import approvedMapping from './data/approved-geofence-mapping.json';
 // Metro's JSON transformer requires a .json suffix. The adjacent .geojson
 // original and this runtime copy are both pinned to the owner's byte hash.
@@ -167,8 +168,11 @@ export function resolveApprovedGeofences(raw: unknown, sidecar: unknown) {
 }
 
 const bundled = resolveApprovedGeofences(approvedGeometry, approvedMapping);
+const revisedDanao = arGeofenceSchema.safeParse(danaoGeofenceRevision);
 export function getBundledArGeofence(id: DestinationId): ArGeofence | null {
-  return bundled && Object.hasOwn(bundled, id) ? bundled[id] ?? null : null;
+  if (!bundled || !Object.hasOwn(bundled, id)) return null;
+  if (id === 'D01') return revisedDanao.data ?? null;
+  return bundled[id] ?? null;
 }
 
 function distanceToSegment(point: Coordinate, a: Position, b: Position) {

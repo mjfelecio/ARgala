@@ -15,6 +15,11 @@ it('requires the exact approved curated entrance and never substitutes the activ
  expect(googleMapsNavigationUrl({ ...entrance, coordinates: pilot.center! }, 'walking')).toBeNull();
  expect(googleMapsNavigationUrl({ ...entrance, providerId: 'curated_D01' }, 'walking')).toBeNull();
 });
+it('hands off to the adjusted Lake Danao entrance', () => {
+ const entrance = destinationToRoutePlace(getDestination('D01')!)!;
+ const url = new URL(googleMapsNavigationUrl(entrance, 'walking')!);
+ expect(url.searchParams.get('destination')).toBe('11.06546162725293,124.70420144195447');
+});
 it('rejects invalid coordinates and modes before linking', () => {
  expect(googleMapsNavigationUrl({ ...place, coordinates: { latitude: NaN, longitude: 0 } }, 'walking')).toBeNull();
  expect(googleMapsNavigationUrl(place, 'flying')).toBeNull();
