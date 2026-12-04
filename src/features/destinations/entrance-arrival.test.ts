@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { distanceMeters } from '@/features/location/geo';
-import { destinationSchema } from './catalog';
+import { destinationSchema, getDestination } from './catalog';
 import { EntranceArrivalStore, entranceTarget } from './entrance-arrival';
 import type { ArrivalInput } from './proximity';
 
@@ -19,6 +19,9 @@ it('takes the cited directions entrance independently of center, geometry and th
   expect(entranceTarget({ ...destination, routeEntranceApprovalReference: undefined })).toBeNull();
   expect(entranceTarget({ ...destination, routeEntrance: undefined })).toBeNull();
   expect(entranceTarget({ ...destination, id: 'pilot-aclc' })).toBeNull();
+  expect(entranceTarget(getDestination('D01'))).toEqual({
+    id: 'D01', point: { latitude: 11.06546162725293, longitude: 124.70420144195447 },
+  });
 });
 
 it('shows distance from a fresh watcher and requires two distinct fixes before notifying', () => {

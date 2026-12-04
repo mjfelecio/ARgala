@@ -31,7 +31,8 @@ it('bundles 63 visuals and 23 chapters for ten permanent destinations', () => {
     expect(destination.media?.[0].id).toBe(supplied.coverMediaId);
     expect(new Set(destination.media?.map(photo => photo.id))).toEqual(new Set(supplied.gallery));
     if (id !== 'D10') {
-      expect(destinationToRoutePlace(destination)?.coordinates).toEqual(supplied.location.routeEntrance);
+      const entrance = id === 'D01' ? { latitude: 11.06546162725293, longitude: 124.70420144195447 } : supplied.location.routeEntrance;
+      expect(destinationToRoutePlace(destination)?.coordinates).toEqual(entrance);
       expect(destination.center).toEqual(supplied.location.center);
     }
     expect(destination.ar?.activation).toBeUndefined();
@@ -61,7 +62,7 @@ it('records separate location confirmations, guide requirements and preserves th
   for (const destination of listDestinations()) {
     if (destination.id !== 'D10') {
       expect(destination.centerApprovalReference).toContain('2026-11-13');
-      expect(destination.routeEntranceApprovalReference).toContain('local access');
+      expect(destination.routeEntranceApprovalReference).toContain(destination.id === 'D01' ? 'Lake Danao location update' : 'local access');
     }
   }
   expect(getDestination('pilot-aclc')?.ar?.activation?.radiusMeters).toBe(50);

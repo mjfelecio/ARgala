@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { arGeofenceRegistrySchema, arGeofenceSchema, resolveApprovedGeofences, geofenceProximity, getBundledArGeofence } from './ar-geofences';
-import { destinationIds } from './catalog';
+import { destinationIds, getDestination } from './catalog';
+import { danaoGeofenceRevision } from './danao-location';
 import raw from './data/approved-visitor-geofences.geojson.json';
 import sidecar from './data/approved-geofence-mapping.json';
 
@@ -66,15 +67,30 @@ it('bundles exactly the owner GeoJSON bytes and resolves every stable ID by exac
   expect(createHash('sha256').update(mapping).digest('hex')).toBe('93de68c86648e500b7df8a79948af8b664ac9bae119784d3f64fdc37088e2cdd');
   expect(sidecar.sourceFileSha256).toBe('d2dea011cb845d5fe27d289f592b4539200896bb97de614ad4cc5dce44d97b33');
   expect(sidecar.features).toHaveLength(10);
-  expect(resolveApprovedGeofences({ ...raw, features: raw.features.toReversed() }, sidecar)).toEqual(resolveApprovedGeofences(raw, sidecar));
+  const originalRegistry = resolveApprovedGeofences(raw, sidecar);
+  expect(resolveApprovedGeofences({ ...raw, features: raw.features.toReversed() }, sidecar)).toEqual(originalRegistry);
   expect(destinationIds).toHaveLength(10);
   expect(destinationIds).toEqual(['D01', 'D02', 'D03', 'D04', 'D05', 'D06', 'D07', 'D08', 'D09', 'D10']);
   for (const id of destinationIds) {
     const record = sidecar.features.find(entry => entry.destinationId === id)!;
     const feature = raw.features.find(item => item.properties.label === record.sourceLabelExact)!;
-    expect(getBundledArGeofence(id)?.geometry).toEqual(feature.geometry);
-    expect(getBundledArGeofence(id)?.sourceReference).toContain(record.sourceLabelExact);
+    expect(originalRegistry?.[id]?.geometry).toEqual(feature.geometry);
+    expect(originalRegistry?.[id]?.sourceReference).toContain(record.sourceLabelExact);
+    if (id !== 'D01') expect(getBundledArGeofence(id)).toEqual(originalRegistry?.[id]);
   }
+});
+
+it('uses the revised Lake Danao polygon and places the adjusted entrance inside its edge', () => {
+  const fence = getBundledArGeofence('D01')!;
+  expect(fence).toEqual(danaoGeofenceRevision);
+  expect(geofenceProximity(fence, { longitude: 124.688, latitude: 11.077 }).contained).toBe(true);
+  const excluded = { longitude: 124.701, latitude: 11.071 };
+  expect(geofenceProximity(resolveApprovedGeofences(raw, sidecar)!.D01!, excluded).contained).toBe(true);
+  expect(geofenceProximity(fence, excluded).contained).toBe(false);
+  expect(geofenceProximity(fence, { longitude: 124.70421451496367, latitude: 11.065465126333606 }).contained).toBe(false);
+  const entrance = geofenceProximity(fence, getDestination('D01')!.routeEntrance!);
+  expect(entrance.contained).toBe(true);
+  expect(entrance.boundaryMeters).toBeGreaterThan(0);
 });
 
 it('rejects unknown, duplicate, renamed, unapproved and incomplete mappings', () => {
