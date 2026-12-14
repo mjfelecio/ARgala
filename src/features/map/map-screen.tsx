@@ -29,14 +29,13 @@ import { useEntranceArrival } from '@/features/destinations/entrance-arrival-con
 import { EntranceArrivalGuidance } from '@/features/destinations/entrance-arrival-guidance';
 import { ArrivalFieldPanel } from '@/features/destinations/arrival-field-panel';
 import { ArrivalUnlock, ArrivalUnlockPreview } from '@/features/destinations/arrival-unlock';
-import { DISCOVERY } from '@/config/limits';
 import { createRoutePreviewIntent } from '@/features/directions/route-preview-intent';
 import { distanceMeters, isCoordinate, type Coordinate } from '@/features/location/geo';
 import { LocationStatus } from '@/features/location/status';
 import { useDeviceLocation } from '@/features/location/use-device-location';
 import { placeSelectionOptions } from '@/features/places/selection';
 import { detailsRequestSchema } from '../../../supabase/functions/_shared/contracts';
-import { areaFromRegion, type SearchRegion } from './search-state';
+import { areaFromBounds, type SearchRegion } from './search-state';
 import type { PlacesSearch, SearchCategory } from '../../../supabase/functions/_shared/contracts';
 import { placesService, type Place } from '@/features/places/service';
 import { availablePlaceDetails, useAvailablePlaceDetailsSnapshot, placeDetailsOptions } from '@/features/places/details-cache';
@@ -104,6 +103,7 @@ function LocatedMap() {
 function MapContent({ position, locationReady, accuracy, locationStatus, location }: { location: ReturnType<typeof useDeviceLocation>; position: Coordinate; locationReady: boolean; accuracy: number | null; locationStatus: React.ReactNode }) {
   const { session } = useAuth();
   const signedIn = !!session;
+  const accountId = session?.user.id;
   const insets = useSafeAreaInsets();
   const customMapStyle = useExplorerMapStyle();
   const { t } = useTranslation(); const { language, activationRadiusMeters, showFeaturedBoundaries } = useSettings();
@@ -172,8 +172,15 @@ function MapContent({ position, locationReady, accuracy, locationStatus, locatio
   const [draftQuery, setDraftQuery] = useState('');
   const [category, setCategory] = useState<SearchCategory>('all');
   const [visibleRegion, setVisibleRegion] = useState<SearchRegion | null>(null);
-  const [viewport, setViewport] = useState<ReturnType<typeof areaFromRegion>>(null);
-  const [committedRequest, setCommittedRequest] = useState<PlacesSearch>({ query: '', category: 'all', area: { center: position, radiusMeters: DISCOVERY.radiusMeters } });
+  const [committedRequest, setCommittedRequest] = useState<PlacesSearch | null>(null);
+  const [cameraMoving, setCameraMoving] = useState(false);
+  const cameraInMotion = useRef(false);
+  const boundsRead = useRef<AbortController | null>(null);
+  const [readingBounds, setReadingBounds] = useState(false);
+  const [boundsFailed, setBoundsFailed] = useState(false);
+  useLayoutEffect(() => () => {
+    boundsRead.current?.abort();
+  }, [active, focused, principalId, accountId, language]);
   const [selectedId, setSelectedId] = useState<string | null>(incomingId);
   const mapEnabled = active && focused && mapReady;
   const enabled = mapEnabled && locationReady;
@@ -200,9 +207,12 @@ function MapContent({ position, locationReady, accuracy, locationStatus, locatio
     // Consume the handoff so closing and reopening the same POI works.
     router.setParams({ placeId: undefined, featuredDestinationId: undefined });
   }, [incomingId, incomingFeatured, active, focused]);
-  const nearbyOptions = (request: PlacesSearch) => ({ networkMode: 'always' as const, queryKey: ['places', { query: request.query ?? '', category: request.category ?? 'all', area: request.area }, language], staleTime: 0,
-    queryFn: () => !request.query?.trim() && (request.category ?? 'all') === 'all' && request.area
-      ? placesService.nearby({ ...request.area, language }) : placesService.search({ ...request, language }) });
+  const nearbyOptions = (request: PlacesSearch | null) => ({ networkMode: 'always' as const, queryKey: ['places', request && { query: request.query ?? '', category: request.category ?? 'all', area: request.area }, language], staleTime: 0,
+    queryFn: () => {
+      if (!request) throw new Error('An explicit search request is required.');
+      return !request.query && request.category === 'all' && request.area
+        ? placesService.nearby({ ...request.area, language }) : placesService.search({ ...request, language });
+    } });
   const detailsOptions = (providerId: string | null) => ({ ...placeDetailsOptions(queryClient, providerId, language), staleTime: 0 });
   // Observe transient results without allowing focus, remounts or invalidation to spend provider calls.
   const nearby = useQuery({ ...nearbyOptions(committedRequest), enabled: false });
@@ -280,6 +290,8 @@ function MapContent({ position, locationReady, accuracy, locationStatus, locatio
   const open = useOpenProviderLink();
   function selectFeatured(destination: Destination) {
     if (!canInteract() || !mapEnabled) return;
+    boundsRead.current?.abort();
+    setBoundsFailed(false);
     mapInteracted.current = true;
     pendingHandoffCenter.current = null;
     pendingFeaturedCenter.current = null;
@@ -290,6 +302,8 @@ function MapContent({ position, locationReady, accuracy, locationStatus, locatio
   }
   function select(providerId: string | null, suppliedSeed?: PlaceSelectionSeed) {
     if (!canInteract()) return;
+    boundsRead.current?.abort();
+    setBoundsFailed(false);
     setPendingIntent(null);
     pendingHandoffCenter.current = null; pendingFeaturedCenter.current = null;
     if (providerId && (!mapEnabled || !detailsRequestSchema.safeParse({ providerId, language }).success)) return;
@@ -304,15 +318,38 @@ function MapContent({ position, locationReady, accuracy, locationStatus, locatio
     if (signedIn && providerId && !availablePlaceDetails(queryClient, providerId, language)) void queryClient.fetchQuery({ ...detailsOptions(providerId), networkMode: 'always' }).catch(() => {});
   }
   function submitSearch(request: PlacesSearch) {
-    if (!signedIn || !canInteract() || !mapEnabled || nearby.isFetching || (!request.query?.trim() && !request.area)) return;
-    select(null); setCommittedRequest(request);
+    if (!signedIn || !canInteract() || !mapEnabled || nearby.isFetching || !request.area) return;
+    select(null); setBoundsFailed(false); setCommittedRequest(request);
     void queryClient.fetchQuery(nearbyOptions(request)).catch(() => {});
   }
-  function discover() {
-    const area = locationReady ? { center: { ...position }, radiusMeters: DISCOVERY.radiusMeters } : viewport ?? undefined;
-    submitSearch({ query: draftQuery.trim(), category, ...(area ? { area } : {}) });
+  async function discover() {
+    const instance = map.current;
+    if (!signedIn || !canInteract() || !mapEnabled || !instance || cameraInMotion.current || boundsRead.current || nearby.isFetching) return;
+    mapInteracted.current = true;
+    const read = new AbortController();
+    const owner = interactionOwner.current;
+    boundsRead.current = read;
+    setReadingBounds(true);
+    setBoundsFailed(false);
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const bounds = await Promise.race([
+        new Promise<null>(resolve => {
+          timeout = setTimeout(() => resolve(null), 2000);
+          read.signal.addEventListener('abort', () => resolve(null), { once: true });
+        }),
+        Promise.resolve().then(() => instance.getMapBoundaries()),
+      ]).catch(() => null);
+      if (read.signal.aborted || interactionOwner.current !== owner || map.current !== instance) return;
+      const area = areaFromBounds(bounds);
+      if (area) submitSearch({ query: draftQuery.trim(), category, area });
+      else setBoundsFailed(true);
+    } finally {
+      clearTimeout(timeout);
+      boundsRead.current = null;
+      if (interactionOwner.current.alive) setReadingBounds(false);
+    }
   }
-  function searchArea() { if (viewport) submitSearch({ query: draftQuery.trim(), category, area: viewport }); }
   function directions() {
     if (!signedIn || !canInteract() || !mapEnabled || !place || previewNavigation.current) return;
     const target = featured ? destinationToRoutePlace(featured, language) : place;
@@ -322,8 +359,11 @@ function MapContent({ position, locationReady, accuracy, locationStatus, locatio
     router.push({ pathname: '/directions', params: { token } });
   }
   const signIn = signedIn ? undefined : () => { if (canInteract()) router.push('/sign-in'); };
-  const state: HomePlaceSheetState = selectedId || featured ? 'selected' : nearby.isFetching ? 'loading' : nearby.error ? 'failed' : nearby.isSuccess ? nearby.data.length ? 'results' : 'empty' : 'unsearched';
-  const error = featured ? null : selectedId ? !complete && details.error : nearby.error;
+  const searching = readingBounds || nearby.isFetching;
+  const state: HomePlaceSheetState = searching ? 'loading' : boundsFailed ? 'failed' : selectedId || featured ? 'selected' : nearby.error ? 'failed' : nearby.isSuccess ? nearby.data.length ? 'results' : 'empty' : 'unsearched';
+  const errorKey = boundsFailed ? 'search.areaUnavailable' : featured ? undefined : selectedId
+    ? !complete && details.error ? edgeErrorMessageKey(details.error) : undefined
+    : nearby.error ? edgeErrorMessageKey(nearby.error) : undefined;
   const attributedPlaces = [...(nearby.data ?? []), ...(details.data ? [details.data] : []), ...(handoff.data ? [handoff.data] : [])];
   return <StyledSafeAreaView className="flex-1 bg-surface" edges={['left', 'right']}>
     <FocusedStatusBar style="dark" />
@@ -332,11 +372,29 @@ function MapContent({ position, locationReady, accuracy, locationStatus, locatio
       if (width > 0 && height > 0) setSceneSize(previous => previous.width === width && previous.height === height ? previous : { width, height });
     }}>
     <StyledMapView ref={map} className="absolute inset-x-0 top-0" style={{ height: sceneSize.height > 0 ? frameHeight : '100%' }} provider={PROVIDER_GOOGLE} customMapStyle={customMapStyle} initialRegion={{ ...position, latitudeDelta: 0.02, longitudeDelta: 0.02 }}
-      {...(mapReady ? { mapPadding } : {})} showsUserLocation={enabled} showsMyLocationButton={false} toolbarEnabled={false} onMapReady={() => setMapReadyRevision(revision => revision + 1)}
-      onPanDrag={() => { mapInteracted.current = true; pendingHandoffCenter.current = null; pendingFeaturedCenter.current = null; }}
+      {...(mapReady ? { mapPadding } : {})} showsUserLocation={enabled} showsMyLocationButton={false} toolbarEnabled={false} onMapReady={() => {
+        boundsRead.current?.abort();
+        cameraInMotion.current = false;
+        setCameraMoving(false);
+        setMapReadyRevision(revision => revision + 1);
+      }}
+      onPanDrag={() => {
+        boundsRead.current?.abort();
+        mapInteracted.current = true;
+        pendingHandoffCenter.current = null;
+        pendingFeaturedCenter.current = null;
+      }}
+      onRegionChangeStart={(_region, details) => {
+        boundsRead.current?.abort();
+        cameraInMotion.current = true;
+        setCameraMoving(true);
+        if (details?.isGesture) mapInteracted.current = true;
+      }}
       onRegionChangeComplete={(region: SearchRegion, details) => {
         if (details?.isGesture) pendingFeaturedCenter.current = null;
-        setViewport(areaFromRegion(region)); setVisibleRegion(region);
+        cameraInMotion.current = false;
+        setCameraMoving(false);
+        setVisibleRegion(region);
       }}
       onPoiClick={({ nativeEvent }) => select(nativeEvent.placeId, nativePoiSeed(nativeEvent))}>
       {/* The Android map replaces occupied feature indices on insert. Rebuild the
@@ -350,21 +408,24 @@ function MapContent({ position, locationReady, accuracy, locationStatus, locatio
       </Fragment>
     </StyledMapView>
     <View style={{ paddingTop: insets.top }} pointerEvents="box-none">
-    <HomeMapControls onSearchNearby={discover} canSearch={mapEnabled && (locationReady || !!draftQuery.trim() || !!viewport)} searching={nearby.isFetching}
+    <HomeMapControls onSearchNearby={() => void discover()} canSearch={mapEnabled && !cameraMoving} searching={searching}
       onSignIn={signIn}
       query={draftQuery} onQueryChange={setDraftQuery} category={category} onCategoryChange={setCategory}
-      onSearchArea={searchArea} canSearchArea={mapEnabled && !!viewport} areaRadiusMeters={viewport?.radiusMeters}
+      onSearchArea={() => void discover()} canSearchArea={mapEnabled && !cameraMoving}
       onLayout={(event) => setHeaderHeight(event.nativeEvent.layout.height + insets.top)}
       onOpenAr={() => router.navigate('/ar')} onOpenDestinations={() => router.navigate('/destinations')}
       onOpenSavedPlaces={() => { if (canInteract()) router.navigate('/saved-places'); }} />
     </View>
     <MapRecenter disabled={!enabled} position={sheetPosition} onPress={() => {
-      if (!enabled) return;
+      if (!enabled || !canInteract()) return;
+      boundsRead.current?.abort();
+      mapInteracted.current = true;
       pendingFeaturedCenter.current = null;
       map.current?.animateToRegion({ ...position, latitudeDelta: 0.02, longitudeDelta: 0.02 }, 400);
     }} />
     <HomePlaceSheet saveAction={<>{featured ? <SavePlaceAction variant="outline" className="h-auto min-h-12 w-full py-3" reference={{kind:'featured',id:featured.id}} aliases={featuredBookmarkAliases(featured.id, journal?.state.bookmarks ?? [])} /> : selectedId ? <SavePlaceAction variant="outline" className="h-auto min-h-12 w-full py-3" reference={{kind:'google',id:selectedId}} placeName={place?.name ?? seed?.name} pin={place && (completeSnapshot?.updatedAt ?? seed?.capturedAt) ? { coordinates: place.coordinates, capturedAt: completeSnapshot?.updatedAt ?? seed!.capturedAt! } : undefined} /> : null}<JournalFeedback/></>} geometry={sheetGeometry} animatedPosition={sheetPosition} key={selectionKey} state={state} selectedPlace={place ?? null} selectionName={seed?.name} hasSelection={!!selectedId || !!featured}
-      onSignIn={signIn} featured={!!featured} canRequest={mapEnabled && !!place && (!featured || !!destinationToRoutePlace(featured))} canLoadDetails={mapEnabled} resultCount={nearby.data?.length ?? 0} errorKey={error ? edgeErrorMessageKey(error) : undefined}
+      onSignIn={signIn} featured={!!featured} canRequest={mapEnabled && !!place && (!featured || !!destinationToRoutePlace(featured))} canLoadDetails={mapEnabled} resultCount={nearby.data?.length ?? 0} errorKey={errorKey}
+      resultRadiusMeters={committedRequest?.area?.radiusMeters} canRetrySearch={mapEnabled && (!boundsFailed || !cameraMoving)}
       detailsLoaded={!!complete || !!featured} detailsLoading={details.isFetching} mapLoading={!mapReady}
       locationStatus={locationStatus}
       extraStatus={<>
@@ -383,7 +444,7 @@ function MapContent({ position, locationReady, accuracy, locationStatus, locatio
       selectionSummary={featured ? featured.copy?.[language]?.overview?.value ?? t('arrival.teaser') : place && locationReady ? t('exploreCleanup.distance', { meters: Math.round(distanceMeters(position, place.coordinates)) }) : undefined}
       onViewDetails={featured ? () => { if (canInteract()) router.navigate({ pathname: '/destinations/[destinationId]', params: { destinationId: featured.id } }); } : undefined}
       onCompactHeight={height => { if (currentSelectionKey.current === selectionKey) setCompactMeasurement(previous => previous?.key === selectionKey && Math.abs(previous.height - height) < 1 ? previous : { key: selectionKey, height }); }}
-      onRetrySearch={() => submitSearch(committedRequest)} onClosePlace={() => select(null)} onDetails={() => { if (!complete) select(selectedId, seed ?? undefined); }} onDirections={directions}
+      onRetrySearch={() => { if (boundsFailed) void discover(); else if (committedRequest) submitSearch(committedRequest); }} onClosePlace={() => select(null)} onDetails={() => { if (!complete) select(selectedId, seed ?? undefined); }} onDirections={directions}
       onOpenGoogle={place || selectedId ? () => { if (canInteract()) open(place?.mapsUri ?? googleMapsPlaceUrl({ providerId: featured ? displayGooglePlaceId(featured.id) : selectedId ?? undefined, name: place?.name ?? seed?.name ?? selectedId ?? '', coordinates: place?.coordinates })); } : undefined}
       onMeasuredHeight={setSheetHeight} containerHeight={sceneSize.height} maxHeight={maxSheetHeight}
       attributions={attributedPlaces.some(place => place.attributions.length > 0) ? <ProviderAttributions places={attributedPlaces} /> : null} />

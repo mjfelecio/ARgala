@@ -20,7 +20,7 @@ it('takes the cited directions entrance independently of center, geometry and th
   expect(entranceTarget({ ...destination, routeEntrance: undefined })).toBeNull();
   expect(entranceTarget({ ...destination, id: 'pilot-aclc' })).toBeNull();
   expect(entranceTarget(getDestination('D01'))).toEqual({
-    id: 'D01', point: { latitude: 11.06546162725293, longitude: 124.70420144195447 },
+    id: 'D01', point: { latitude: 11.058432884831944, longitude: 124.70696607447917 },
   });
 });
 

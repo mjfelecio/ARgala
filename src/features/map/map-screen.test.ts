@@ -129,7 +129,7 @@ it.each(['en', 'ja', 'ko'] as const)('labels Guest restrictions and keeps local 
 });
 
 const controls = vi.hoisted(() => ({
-  fit: vi.fn(), animate: vi.fn(), animateCamera: vi.fn(), active: true, focused: true, signedIn: true,
+  bounds: vi.fn(), fit: vi.fn(), animate: vi.fn(), animateCamera: vi.fn(), active: true, focused: true, signedIn: true,
   language: 'en' as 'en' | 'ko' | 'ja',
   showFeaturedBoundaries: false,
   position: { latitude: 38.5, longitude: -120.2 },
@@ -141,8 +141,12 @@ vi.mock('expo-router', () => ({ router: { navigate: vi.fn(), push: vi.fn(), setP
 vi.mock('react-native-maps', async () => {
   const { createElement, forwardRef, useImperativeHandle } = await import('react');
   const MapView = forwardRef((props: Record<string, unknown>, ref) => {
-    useImperativeHandle(ref, () => ({ fitToCoordinates: controls.fit, animateToRegion: controls.animate, animateCamera: controls.animateCamera }));
-    return createElement('map', props);
+    useImperativeHandle(ref, () => ({ fitToCoordinates: controls.fit, animateToRegion: controls.animate, animateCamera: controls.animateCamera, getMapBoundaries: controls.bounds }), []);
+    return createElement('map', { ...props, onRegionChangeComplete: (region: Parameters<typeof setViewedRegion>[0], details: unknown) => {
+      if (region.latitudeDelta && region.longitudeDelta) setViewedRegion(region);
+      (props.onRegionChangeComplete as (region: unknown, details: unknown) => void)?.(region, details);
+    } });
+
   });
   return { default: MapView, Circle: 'circle', Marker: (props: Record<string, unknown>) => createElement(String(props.identifier ?? '').startsWith('featured:') ? 'featured-marker' : 'marker', props), Callout: 'callout', Polygon: 'polygon', Polyline: 'polyline', PROVIDER_GOOGLE: 'google' };
 });
@@ -161,6 +165,14 @@ vi.mock('@/ui/shared', async () => {
   const { createElement } = await import('react');
   return { Screen: 'screen', Notice: 'output', Action: (props: Record<string, unknown>) => createElement('button', props) };
 });
+function setViewedRegion({ latitude, longitude, latitudeDelta = 0.02, longitudeDelta = 0.02 }: {
+  latitude: number; longitude: number; latitudeDelta?: number; longitudeDelta?: number;
+}) {
+  controls.bounds.mockResolvedValue({
+    northEast: { latitude: latitude + latitudeDelta / 2, longitude: longitude + longitudeDelta / 2 },
+    southWest: { latitude: latitude - latitudeDelta / 2, longitude: longitude - longitudeDelta / 2 },
+  });
+}
 const destination: Place = { id: 'google:destination', provider: 'google', providerId: 'destination', name: 'Destination', coordinates: { latitude: 43.252, longitude: -126.453 }, attributions: [] };
 const walkingRoute: WalkingRoute = { encodedPolyline: '_p~iF~ps|U_ulLnnqC_mqNvxq`@', distanceMeters: 800000, durationSeconds: 600000, warnings: [] };
 it.each(['denied', 'no-maps', 'ready'])('opens the catalog from the %s Home state without provider calls', async state => {
@@ -191,6 +203,8 @@ async function selectPlace(laidOut = true) {
     tree!.root.findAllByType('view').find(n => n.props.testID === 'home-map-controls')!.props.onLayout({ nativeEvent: { layout: { height: 96 } } });
   });
   await press('map.search');
+  await act(async () => { await vi.waitFor(() => expect(client.isFetching()).toBe(0)); });
+  await vi.waitFor(() => expect(tree!.root.findAllByType('marker')).toHaveLength(1));
   await act(async () => { tree!.root.findByType('marker').props.onPress(); });
 }
 beforeEach(async () => {
@@ -204,6 +218,8 @@ beforeEach(async () => {
   translations = createInstance();
   await translations.use(initReactI18next).init({ ...localizationOptions, lng: 'en', react: { useSuspense: false } });
   controls.position = { latitude: 38.5, longitude: -120.2 };
+  controls.bounds.mockReset();
+  setViewedRegion({ latitude: 1, longitude: 2, latitudeDelta: 0.1, longitudeDelta: 0.1 });
   // Deliver query notifications within act, without depending on timer timing.
   notifyManager.setScheduler((callback) => callback());
   client = new QueryClient({ defaultOptions: queryClient.getDefaultOptions() });
@@ -306,7 +322,7 @@ it.each(['focused', 'active'] as const)('does not repeat paid queries after %s c
   expect(routeService.walking).not.toHaveBeenCalled();
   await press('map.search');
   expect(placesService.nearby).toHaveBeenCalledTimes(2);
-  expect(placesService.nearby).toHaveBeenLastCalledWith({ center: { latitude: 38.51, longitude: -120.21 }, radiusMeters: 1000, language: 'en' });
+  expect(placesService.nearby).toHaveBeenLastCalledWith({ center: { latitude: 1, longitude: 2 }, radiusMeters: 5000, language: 'en' });
 });
 
 it('uses supported custom marker callouts and reuses complete Nearby data without a paid details request', async () => {
@@ -324,7 +340,7 @@ it('uses supported custom marker callouts and reuses complete Nearby data withou
   expect(tree!.root.findByType('map')).toBeDefined();
   expect(placesService.details).not.toHaveBeenCalled();
 });
-it('requests nearby results only on Search, including repeated searches at the same coordinates', async () => {
+it('searches the viewed area on each explicit tap and ignores GPS updates', async () => {
   await act(async () => { tree = create(renderMap()); });
   await act(async () => { tree!.root.findByType('map').props.onMapReady(); });
   expect(placesService.nearby).not.toHaveBeenCalled();
@@ -337,7 +353,67 @@ it('requests nearby results only on Search, including repeated searches at the s
   expect(placesService.nearby).toHaveBeenCalledTimes(2);
   await press('map.search');
   expect(placesService.nearby).toHaveBeenCalledTimes(3);
-  expect(placesService.nearby).toHaveBeenLastCalledWith({ center: { latitude: 38.52, longitude: -120.22 }, radiusMeters: 1000, language: 'en' });
+  expect(placesService.nearby).toHaveBeenLastCalledWith({ center: { latitude: 1, longitude: 2 }, radiusMeters: 5000, language: 'en' });
+});
+it('waits for Current Location to settle and searches the newly visible area', async () => {
+  await act(async () => { tree = create(renderMap()); });
+  const map = tree!.root.findByType('map');
+  await act(async () => map.props.onMapReady());
+  await press('map.recenter');
+  expect(controls.animate).toHaveBeenCalledWith(expect.objectContaining(controls.position), 400);
+  await act(async () => map.props.onRegionChangeStart({}, { isGesture: false }));
+  await press('map.search');
+  expect(controls.bounds).not.toHaveBeenCalled();
+  await act(async () => map.props.onRegionChangeComplete({ ...controls.position, latitudeDelta: 0.01, longitudeDelta: 0.01 }));
+  expect(placesService.nearby).not.toHaveBeenCalled();
+  await press('map.search');
+  const [{ center, radiusMeters }] = vi.mocked(placesService.nearby).mock.calls[0];
+  expect(center.latitude).toBeCloseTo(controls.position.latitude);
+  expect(center.longitude).toBeCloseTo(controls.position.longitude);
+  expect(radiusMeters).toBeLessThan(1000);
+});
+
+it.each(['pan', 'blur'] as const)('retires a pending native bounds read on %s', async reason => {
+  const pending = Promise.withResolvers<unknown>();
+  controls.bounds.mockReturnValueOnce(pending.promise);
+  await act(async () => { tree = create(renderMap()); });
+  const map = tree!.root.findByType('map');
+  await act(async () => map.props.onMapReady());
+  await press('map.search');
+  expect(controls.bounds).toHaveBeenCalledOnce();
+  if (reason === 'pan') {
+    await act(async () => map.props.onRegionChangeStart({}, { isGesture: true }));
+    await act(async () => map.props.onRegionChangeComplete({ latitude: 3, longitude: 4, latitudeDelta: 0.1, longitudeDelta: 0.1 }));
+  } else {
+    controls.focused = false;
+    await act(async () => tree!.update(renderMap()));
+    controls.focused = true;
+    await act(async () => tree!.update(renderMap()));
+  }
+  await act(async () => pending.resolve({
+    southWest: { latitude: 0, longitude: 1 },
+    northEast: { latitude: 2, longitude: 3 },
+  }));
+  expect(placesService.nearby).not.toHaveBeenCalled();
+  await press('search.thisArea');
+  expect(placesService.nearby).toHaveBeenCalledOnce();
+});
+
+it('offers explicit recovery after the bounds read times out, without spending quota', async () => {
+  vi.useFakeTimers();
+  try {
+    controls.bounds.mockReturnValueOnce(new Promise(() => {}));
+    await act(async () => { tree = create(renderMap()); });
+    await act(async () => tree!.root.findByType('map').props.onMapReady());
+    await press('map.search');
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+    expect(JSON.stringify(tree!.toJSON())).toContain(translations.t('search.areaUnavailable'));
+    expect(placesService.nearby).not.toHaveBeenCalled();
+    await press('common.retry');
+    expect(placesService.nearby).toHaveBeenCalledOnce();
+  } finally {
+    vi.useRealTimers();
+  }
 });
 it('does not retry a failed nearby request on refocus and allows an explicit Search retry', async () => {
   vi.mocked(placesService.nearby).mockRejectedValueOnce(new Error('Nearby unavailable'));
@@ -530,7 +606,7 @@ it('preserves selected POI and expanded sheet through tab switches and GPS start
   expect(tree!.root.findByType('map')).toBe(mapInstance);
   expect(tree!.root.findAllByType('polyline')).toHaveLength(0);
   expect(tree!.root.findAllByType('button').find(b => b.props.accessibilityLabel === translations.t('map.collapse'))!.props.accessibilityState.expanded).toBe(true);
-  expect(tree!.root.findAllByType('button').find(b => b.props.accessibilityLabel === 'Search Nearby')!.props.disabled).toBe(true);
+  expect(tree!.root.findAllByType('button').find(b => b.props.accessibilityLabel === translations.t('map.search'))!.props.disabled).toBe(!focused);
  }
  controls.hasLocation = true;
  await act(async () => { tree!.update(renderMap()); });
@@ -843,7 +919,7 @@ it('shares the compact typed-search action and keyboard guard without lifecycle 
  await press('search.categories.restaurants');
  expect(placesService.search).not.toHaveBeenCalled(); expect(placesService.nearby).not.toHaveBeenCalled();
  await press('search.submit');
- expect(placesService.search).toHaveBeenCalledExactlyOnceWith({ query: 'dinner', category: 'restaurants', language: 'en', area: { center: { latitude: 38.5, longitude: -120.2 }, radiusMeters: 1000 } });
+ expect(placesService.search).toHaveBeenCalledExactlyOnceWith({ query: 'dinner', category: 'restaurants', language: 'en', area: { center: { latitude: 1, longitude: 2 }, radiusMeters: 5000 } });
  expect(tree!.root.findAllByType('button').find(button => button.props.accessibilityLabel === 'Search')!.props.disabled).toBe(true);
  await act(async () => tree!.root.findByType('input').props.onSubmitEditing());
  expect(placesService.search).toHaveBeenCalledOnce();
@@ -907,11 +983,9 @@ it.each(['en', 'ja', 'ko'] as const)('preserves the Explore shell through no-mat
  // Repeat the audit's named search, then Search this area and explicit Retry.
  await act(async () => tree!.root.findByType('input').props.onChangeText('Destination'));
  await press('search.submit');
- await act(async () => { await new Promise(resolve => setTimeout(resolve, 5)); });
- shell(translations.t('map.empty'));
+ await vi.waitFor(() => shell(translations.t('map.empty')));
  await press('search.thisArea');
- await act(async () => { await new Promise(resolve => setTimeout(resolve, 5)); });
- shell(translations.t('service.failed'));
+ await vi.waitFor(() => shell(translations.t('service.failed')));
  expect(JSON.stringify(tree!.toJSON())).not.toContain('private provider detail');
  for (const lifecycle of ['focused', 'active'] as const) {
   controls[lifecycle] = false; await act(async () => tree!.update(renderMap()));
@@ -920,8 +994,7 @@ it.each(['en', 'ja', 'ko'] as const)('preserves the Explore shell through no-mat
  }
  expect(placesService.search).toHaveBeenCalledTimes(3);
  await press('common.retry');
- await act(async () => { await new Promise(resolve => setTimeout(resolve, 5)); });
- shell(translations.t('map.results', { count: 1 }));
+ await vi.waitFor(() => shell(translations.t('map.results', { count: 1 })));
  expect(tree!.root.findByType('marker').props.title).toBe(destination.name);
  expect(placesService.search).toHaveBeenCalledTimes(4);
  await act(async () => tree!.unmount()); tree = undefined;
@@ -966,7 +1039,7 @@ it.each(['en', 'ja', 'ko'] as const)('reveals %s no-match content after delayed 
  expect(placesService.details).not.toHaveBeenCalled(); expect(routeService.walking).not.toHaveBeenCalled();
 });
 
-it('keeps denied-GPS global selection separate from physical proximity and permits Directions', async () => {
+it('keeps denied-GPS viewport selection separate from physical proximity and permits Directions', async () => {
  controls.hasLocation = false; controls.locationStatus = 'denied';
  vi.mocked(placesService.search).mockResolvedValue([{ ...destination, source: 'discovery' }]);
  vi.mocked(router.setParams).mockImplementation(params => { controls.params = { ...controls.params, ...params }; });
@@ -975,7 +1048,7 @@ it('keeps denied-GPS global selection separate from physical proximity and permi
   await act(async () => tree!.root.findByType('input').props.onChangeText('destination'));
   await act(async () => tree!.root.findByType('map').props.onMapReady());
   await press('search.submit'); await act(async () => { await new Promise(resolve => setTimeout(resolve, 5)); });
-  expect(placesService.search).toHaveBeenCalledExactlyOnceWith({query:'destination',category:'all',language:'en'});
+  expect(placesService.search).toHaveBeenCalledExactlyOnceWith({query:'destination',category:'all',language:'en',area:{center:{latitude:1,longitude:2},radiusMeters:5000}});
   await act(async () => tree!.root.findByType('marker').props.onPress());
   const { HomePlaceSheet } = await import('./place-sheet'); const sheet = tree!.root.findByType(HomePlaceSheet);
   expect(sheet.props.selectionSummary).toBeUndefined();

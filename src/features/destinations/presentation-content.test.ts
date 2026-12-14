@@ -31,7 +31,7 @@ it('bundles 63 visuals and 23 chapters for ten permanent destinations', () => {
     expect(destination.media?.[0].id).toBe(supplied.coverMediaId);
     expect(new Set(destination.media?.map(photo => photo.id))).toEqual(new Set(supplied.gallery));
     if (id !== 'D10') {
-      const entrance = id === 'D01' ? { latitude: 11.06546162725293, longitude: 124.70420144195447 } : supplied.location.routeEntrance;
+      const entrance = id === 'D01' ? { latitude: 11.058432884831944, longitude: 124.70696607447917 } : supplied.location.routeEntrance;
       expect(destinationToRoutePlace(destination)?.coordinates).toEqual(entrance);
       expect(destination.center).toEqual(supplied.location.center);
     }

@@ -13,6 +13,7 @@ import { StatusRow } from '@/ui/status-row';
 import { homeSheetGeometry } from './sheet-geometry';
 import { DISCOVERY } from '@/config/limits';
 import type { Place } from '@/features/places/service';
+import { SearchFeedback } from '@/features/places/search-feedback';
 
 const SheetScrollView = withUniwind(BottomSheetScrollView);
 // TalkBack uses the translated expand/collapse button, not the SDK's English handle.
@@ -24,6 +25,7 @@ export type HomePlaceSheetProps = {
   geometry?: ReturnType<typeof homeSheetGeometry>;
   state: HomePlaceSheetState; selectedPlace: Place | null; hasSelection: boolean;
   canRequest: boolean; resultCount: number; errorKey?: string; detailsLoading?: boolean; detailsLoaded?: boolean;
+  resultRadiusMeters?: number; canRetrySearch?: boolean;
   featured?: boolean; selectionName?: string; canLoadDetails?: boolean; extraStatus?: ReactNode; onCompactHeight?(height: number): void;
   saveAction?: ReactNode; selectionSummary?: string; selectionMedia?: ReactNode; locationStatus?: ReactNode; mapLoading?: boolean;
   attributions: ReactNode; onRetrySearch(): void; onClosePlace(): void; onDetails(): void;
@@ -31,7 +33,7 @@ export type HomePlaceSheetProps = {
   animatedPosition?: SharedValue<number>;
   onSettledHeight?(height: number): void; maxHeight?: number; containerHeight?: number;
 };
-export function HomePlaceSheet({ geometry, state, selectedPlace: place, selectionName, hasSelection, featured, canLoadDetails, extraStatus, onCompactHeight, canRequest, resultCount, errorKey, detailsLoading, detailsLoaded, saveAction, selectionSummary, selectionMedia, locationStatus, mapLoading, attributions, onRetrySearch, onClosePlace, onDetails, onViewDetails, onDirections, onOpenGoogle, onSignIn, onMeasuredHeight, onSettledHeight, maxHeight, containerHeight, animatedPosition }: HomePlaceSheetProps) {
+export function HomePlaceSheet({ geometry, state, selectedPlace: place, selectionName, hasSelection, featured, canLoadDetails, extraStatus, onCompactHeight, canRequest, resultCount, resultRadiusMeters, canRetrySearch, errorKey, detailsLoading, detailsLoaded, saveAction, selectionSummary, selectionMedia, locationStatus, mapLoading, attributions, onRetrySearch, onClosePlace, onDetails, onViewDetails, onDirections, onOpenGoogle, onSignIn, onMeasuredHeight, onSettledHeight, maxHeight, containerHeight, animatedPosition }: HomePlaceSheetProps) {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
   const [settledIndex, setSettledIndex] = useState(0);
@@ -81,7 +83,6 @@ export function HomePlaceSheet({ geometry, state, selectedPlace: place, selectio
     if (header && (!hasSelection || actions)) onCompactHeight?.(header + (hasSelection ? actions + 12 : 0) + 24 + 24);
   }
   const creditsOnly = Boolean(attributions && !selectionMedia && !place?.description);
-  const busy = state === 'loading';
   const canLoad = canLoadDetails ?? canRequest;
   const stackGuestActions = !!onSignIn && window.width < 320 * Math.max(1, window.fontScale);
   const directionLabel = t(onSignIn ? 'service.signInDirections' : 'placeDetails.directions');
@@ -114,14 +115,19 @@ export function HomePlaceSheet({ geometry, state, selectedPlace: place, selectio
         {locationStatus}
         {mapLoading && <Message busy>{t('map.loading')}</Message>}
         {state === 'unsearched' && <Message>{t(onSignIn ? 'journal.guestNote' : 'map.start')}</Message>}
-        {state === 'loading' && <Message busy>{t('map.searching')}</Message>}
-        {state === 'empty' && <Message>{t('map.empty')}</Message>}
+        {state === 'loading' && <SearchFeedback state="loading" title={t('map.searching')} />}
+        {state === 'empty' && <SearchFeedback state="empty" title={t('map.empty')} description={t('search.emptyHint')} />}
+        {state === 'failed' && <>
+          <SearchFeedback state="failed" title={t('search.failedTitle')} description={t(errorKey ?? 'service.failed')} />
+          <Button variant="outline" className="h-auto min-h-12 py-3" accessibilityLabel={t('common.retry')} isDisabled={!(canRetrySearch ?? canLoad)} onPress={onRetrySearch}>
+            <Button.Label className="shrink text-center">{t('common.retry')}</Button.Label>
+          </Button>
+        </>}
         {state === 'results' && <Chip variant="secondary"><Chip.Label>{t('map.results', { count: resultCount })}</Chip.Label></Chip>}
         {selectionSummary && <Text className="font-sans text-sm text-muted">{selectionSummary}</Text>}
         {hasSelection && detailsLoading && <Message busy>{t('map.details')}</Message>}
-        {errorKey && <Message error>{t(errorKey)}</Message>}
+        {state === 'selected' && errorKey && <Message error>{t(errorKey)}</Message>}
       </View>
-      {state === 'failed' && <Button variant="outline" accessibilityLabel={t('common.retry')} isDisabled={!canLoad || busy} onPress={onRetrySearch}><Button.Label>{t('common.retry')}</Button.Label></Button>}
       {hasSelection && <>
         {expanded && selectionMedia}
         <View testID="home-place-actions" className="gap-3" onLayout={event => measureCompact('actions', event.nativeEvent.layout.height)}>
@@ -141,7 +147,7 @@ export function HomePlaceSheet({ geometry, state, selectedPlace: place, selectio
         {!onSignIn && loadDetails}
       </>}
       {extraStatus}
-      {expanded && !creditsOnly && <Text className="font-sans text-xs font-ui-medium text-muted">{t('map.limit', { count: DISCOVERY.maxResults, meters: DISCOVERY.radiusMeters })}</Text>}
+      {expanded && !creditsOnly && <Text className="font-sans text-xs font-ui-medium text-muted">{t('map.limit', { count: DISCOVERY.maxResults, meters: Math.round(resultRadiusMeters ?? DISCOVERY.maxRadiusMeters) })}</Text>}
       {expanded && attributions}
     </SheetScrollView>
   </BottomSheet>;

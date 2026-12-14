@@ -4403,3 +4403,16 @@ label. Guest Directions and Save stack when the viewport is narrow relative
 to the system font scale. The sheet regression covers this reflow in English,
 Japanese and Korean. On the Galaxy A53 at font scale 1.1, the signed-in
 Featured Directions and Save buttons still shared a single action row.
+## Explore viewport search and Lake Danao entrance — 2026-12-14
+
+Both Explore search controls use the current native map bounds with a 5 km
+radius cap. Automated coverage includes GPS-independent search, recentering,
+antimeridian bounds, bounds timeouts and cancellation, explicit provider retry,
+and English, Japanese and Korean status copy. D01 Directions and foreground
+entrance guidance use 11.058432884831944, 124.70696607447917. The new point is
+outside the approved AR polygon.
+
+`npm run check` passed TypeScript, zero-warning lint and 1,884 tests in 156
+files. Metro built the Android bundle for the existing version-code-3
+development APK. The handset accepted the in-place development install but
+disconnected from ADB before visual acceptance.

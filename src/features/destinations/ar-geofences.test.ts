@@ -80,7 +80,7 @@ it('bundles exactly the owner GeoJSON bytes and resolves every stable ID by exac
   }
 });
 
-it('uses the revised Lake Danao polygon and places the adjusted entrance inside its edge', () => {
+it('uses the revised Lake Danao polygon independently of the Directions entrance', () => {
   const fence = getBundledArGeofence('D01')!;
   expect(fence).toEqual(danaoGeofenceRevision);
   expect(geofenceProximity(fence, { longitude: 124.688, latitude: 11.077 }).contained).toBe(true);
@@ -89,7 +89,7 @@ it('uses the revised Lake Danao polygon and places the adjusted entrance inside 
   expect(geofenceProximity(fence, excluded).contained).toBe(false);
   expect(geofenceProximity(fence, { longitude: 124.70421451496367, latitude: 11.065465126333606 }).contained).toBe(false);
   const entrance = geofenceProximity(fence, getDestination('D01')!.routeEntrance!);
-  expect(entrance.contained).toBe(true);
+  expect(entrance.contained).toBe(false);
   expect(entrance.boundaryMeters).toBeGreaterThan(0);
 });
 

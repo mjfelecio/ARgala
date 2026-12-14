@@ -38,6 +38,6 @@ export const danaoGeofenceRevision = {
 } as const;
 
 export const danaoDirectionsEntrance = {
-  point: { latitude: 11.06546162725293, longitude: 124.70420144195447 },
-  approvalReference,
+  point: { latitude: 11.058432884831944, longitude: 124.70696607447917 },
+  approvalReference: 'Owner-supplied Lake Danao location update, 2026-12-14',
 } as const;
