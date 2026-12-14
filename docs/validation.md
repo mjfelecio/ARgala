@@ -4413,6 +4413,13 @@ entrance guidance use 11.058432884831944, 124.70696607447917. The new point is
 outside the approved AR polygon.
 
 `npm run check` passed TypeScript, zero-warning lint and 1,884 tests in 156
-files. Metro built the Android bundle for the existing version-code-3
-development APK. The handset accepted the in-place development install but
-disconnected from ADB before visual acceptance.
+files. After reconnecting ADB, the Galaxy A53 ran the current Android Metro
+bundle on the existing version-code-3 development APK. At 1080×2400 and 420 dpi,
+an English keyboard search showed the loading spinner and the new empty panel
+at both sheet positions. The empty panel also fit in the collapsed sheet at
+150% system text. Lake Kasudsuran's explicit 500 m search showed the loading
+panel and a live result with its Google Maps credit. The device pass covered
+these rendered states. Automated tests cover the localized error and retry
+states and the viewport request geometry.
+Reinstalled the original Preview APK, verified its SHA-256 against the original
+backup, and restored the phone's 110% system text setting.
