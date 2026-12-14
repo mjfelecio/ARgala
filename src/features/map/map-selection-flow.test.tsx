@@ -23,7 +23,7 @@ vi.mock('expo-router', async () => {
 vi.mock('expo-constants', () => ({default:{expoConfig:{extra:{mapsConfigured:true}}}}));
 vi.mock('react-native-maps', async () => {
   const {createElement,forwardRef,useImperativeHandle}=await import('react');
-  return {default:forwardRef((props:Record<string,unknown>,ref)=>{useImperativeHandle(ref,()=>({animateToRegion:state.animate,animateCamera:vi.fn()}));return createElement('map',props);}),Marker:'marker',Callout:'callout',PROVIDER_GOOGLE:'google'};
+  return {default:forwardRef((props:Record<string,unknown>,ref)=>{useImperativeHandle(ref,()=>({animateToRegion:state.animate,animateCamera:vi.fn(),getMapBoundaries:async()=>({northEast:{latitude:11.1,longitude:124.1},southWest:{latitude:11,longitude:124}})}),[]);return createElement('map',props);}),Marker:'marker',Callout:'callout',PROVIDER_GOOGLE:'google'};
 });
 vi.mock('@/features/auth/provider', () => ({ useAuth: () => ({ session: { user: { id: state.principal } } }) }));
 vi.mock('@/features/settings/provider',()=>({useSettings:()=>({language:state.language,activationRadiusMeters:100})}));

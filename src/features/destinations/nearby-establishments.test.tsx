@@ -29,7 +29,7 @@ function render(target: Destination = destination) { return <I18nextProvider i18
 async function mount(target?: Destination) { await act(async () => { tree = create(render(target)); }); }
 const output = () => JSON.stringify(tree!.toJSON());
 function button(key = 'destinations.exploreNearby') { return tree!.root.findAllByType('button').find(b => b.props.accessibilityLabel === translations.t(key)); }
-async function search() { await act(async () => button()!.props.onPress()); }
+async function search(key?: string) { await act(async () => button(key)!.props.onPress()); }
 beforeEach(async () => {
  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true, __DEV__: false }); Object.assign(controls, { language: 'en', active: true, focused: true, signedIn: true });
  vi.clearAllMocks(); vi.mocked(placesService.nearby).mockReset().mockResolvedValue([place(499), place(500), place(500.1), place(501)]);
@@ -98,7 +98,7 @@ it('does not promote expired observed establishment results into fresh Details',
 it('deduplicates rapid searches and shows real loading and empty states', async () => {
  const pending = Promise.withResolvers<Place[]>(); vi.mocked(placesService.nearby).mockReturnValue(pending.promise); await mount();
  await act(async () => { button()!.props.onPress(); button()!.props.onPress(); }); expect(placesService.nearby).toHaveBeenCalledOnce(); expect(button()!.props.disabled).toBe(true);
- expect(output()).toContain(translations.t('common.loading'));
+ expect(output()).toContain(translations.t('map.searching'));
  await act(async () => pending.resolve([])); expect(output()).toContain(translations.t('destinations.nearbyEmpty'));
 });
 it.each(['RATE_LIMITED', 'UPSTREAM_ERROR', 'UNAUTHORIZED', 'FUTURE_ERROR', null])('localizes %s without exposing diagnostics and retries only explicitly', async code => {
@@ -106,7 +106,7 @@ it.each(['RATE_LIMITED', 'UPSTREAM_ERROR', 'UNAUTHORIZED', 'FUTURE_ERROR', null]
  vi.mocked(placesService.nearby).mockRejectedValueOnce(failure); await mount(); await search();
  const key = code === 'RATE_LIMITED' ? 'service.rateLimited' : code === 'UPSTREAM_ERROR' ? 'service.unavailable' : code === 'UNAUTHORIZED' ? 'service.unauthorized' : 'service.failed';
  for (const language of ['en', 'ko', 'ja']) { await act(async () => { await translations.changeLanguage(language); }); expect(output()).toContain(translations.t(key)); expect(output()).not.toContain(failure.message); }
- expect(placesService.nearby).toHaveBeenCalledOnce(); await search(); expect(placesService.nearby).toHaveBeenCalledTimes(2); expect(output()).not.toContain(translations.t(key));
+ expect(placesService.nearby).toHaveBeenCalledOnce(); await search('common.retry'); expect(placesService.nearby).toHaveBeenCalledTimes(2); expect(output()).not.toContain(translations.t(key));
 });
 it.each([false, true])('never repeats paid work across focus, foreground, reconnect, remount, invalidation or language change after failure=%s', async failed => {
  if (failed) vi.mocked(placesService.nearby).mockRejectedValueOnce(new Error('Private diagnostic'));

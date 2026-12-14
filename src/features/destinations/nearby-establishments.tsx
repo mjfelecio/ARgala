@@ -7,7 +7,7 @@ import { router, useIsFocused } from 'expo-router';
 import { Button } from 'heroui-native/button';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useThemeColor } from 'heroui-native/hooks';
-import { StatusRow } from '@/ui/status-row';
+import { SearchFeedback } from '@/features/places/search-feedback';
 import { AR, DISCOVERY } from '@/config/limits';
 import { distanceMeters, isCoordinate } from '@/features/location/geo';
 import { ProviderAttributions } from '@/features/map/attributions';
@@ -40,6 +40,7 @@ export function NearbyEstablishments({ destination }: { destination: Destination
     networkMode: 'always' as const };
   const nearby = useQuery({ ...options, enabled: false });
   const places = (nearby.data ?? []).filter(item => withinDestinationRadius(center, item.coordinates));
+  const actionLabel = t(nearby.error && !nearby.isFetching ? 'common.retry' : 'destinations.exploreNearby');
   function search() {
     if (!session || !center || !active || !focused || nearby.isFetching) return;
     void client.fetchQuery(options).catch(() => {});
@@ -58,13 +59,13 @@ export function NearbyEstablishments({ destination }: { destination: Destination
     {!center && <Text className="font-sans text-sm text-muted">{t(destination.center ? 'destinations.centerInvalid' : 'destinations.centerMissing')}</Text>}
     {!session ? <Button variant="outline" className="h-auto min-h-12 py-3" accessibilityLabel={t('service.signInNearby')} isDisabled={!center || !active || !focused}
       onPress={() => { if (active && focused) router.push('/sign-in'); }}><Button.Label className="shrink text-center">{t('auth.signIn')}</Button.Label></Button> : <>
-    <Button variant="outline" accessibilityLabel={t('destinations.exploreNearby')} isDisabled={!center || !active || !focused || nearby.isFetching}
-      accessibilityState={{ busy: nearby.isFetching }} onPress={search}><Ionicons name="search-outline" size={20} color={accent} accessible={false}/><Button.Label>{t('destinations.exploreNearby')}</Button.Label></Button>
-    {nearby.isFetching && <StatusRow busy>{t('common.loading')}</StatusRow>}
-    {nearby.error && <Text selectable accessibilityLiveRegion="polite" className="font-sans text-sm text-danger">{t(edgeErrorMessageKey(nearby.error))}</Text>}
+    <Button variant="outline" className="h-auto min-h-12 py-3" accessibilityLabel={actionLabel} isDisabled={!center || !active || !focused || nearby.isFetching}
+      accessibilityState={{ busy: nearby.isFetching }} onPress={search}><Ionicons name="search-outline" size={20} color={accent} accessible={false}/><Button.Label className="shrink text-center">{actionLabel}</Button.Label></Button>
+    {nearby.isFetching ? <SearchFeedback state="loading" title={t('map.searching')} />
+      : nearby.error && <SearchFeedback state="failed" title={t('search.failedTitle')} description={t(edgeErrorMessageKey(nearby.error))} />}
     {center && !nearby.data && !nearby.error && !nearby.isFetching && <Text className="font-sans text-sm text-muted">{t('destinations.nearbyUnsearched')}</Text>}
-    {nearby.data && <>
-      {places.length === 0 && <Text className="font-sans text-base text-muted">{t('destinations.nearbyEmpty')}</Text>}
+    {nearby.data && !nearby.isFetching && !nearby.error && <>
+      {places.length === 0 && <SearchFeedback state="empty" title={t('map.empty')} description={t('destinations.nearbyEmpty')} />}
       {places.map(place => <Button key={place.id} variant="ghost" className="h-auto min-h-16! justify-start gap-3 rounded-input! border border-outline p-4" accessibilityLabel={place.name} onPress={() => select(place)}>
         <Ionicons name="location-outline" size={22} color={accent} accessible={false}/>
         <View className="min-w-0 flex-1 gap-1">
